@@ -1,0 +1,102 @@
+{
+  "windower": "",
+  "branch": "main",
+  "updater": {
+    "repo": "Valdimar/Nexus-Updater",
+    "branch": "main",
+    "path": ""
+  },
+  "addons": [
+    {
+      "name": "Nexus",
+      "folder": "Nexus",
+      "repo": "Valdimar/Nexus",
+      "path": "Nexus",
+      "enabled": true,
+      "description": "The manager for these addons: keeps overlapping windows readable (the lower one on top, so its title shows) and can show, hide, lock, load and reload the others from one panel. Always installed.",
+      "conflicts": [],
+      "required": true
+    },
+    {
+      "name": "Ailment",
+      "folder": "Ailment",
+      "repo": "Valdimar/Ailment",
+      "path": "Ailment",
+      "enabled": true,
+      "description": "Shows the debuffs on your target with timers, and remembers how long each lasts and which mobs are immune. A redraw of Debuffed.",
+      "conflicts": []
+    },
+    {
+      "name": "Attainment",
+      "folder": "Attainment",
+      "repo": "Valdimar/Attainment",
+      "path": "Attainment",
+      "enabled": true,
+      "description": "Shows your experience, merits, job points, Sparks and other progress in a small game-style window. A redraw of PointWatch.",
+      "conflicts": []
+    },
+    {
+      "name": "GearLens",
+      "folder": "GearLens",
+      "repo": "Valdimar/GearLens",
+      "path": "GearLens",
+      "enabled": true,
+      "description": "Adds up the stats from your gear and buffs (DA, haste, damage taken, fast cast and more) as cards you choose, with a breakdown on hover. Works with GearSwap.",
+      "conflicts": []
+    },
+    {
+      "name": "GearGrid",
+      "folder": "GearGrid",
+      "repo": "Valdimar/GearGrid",
+      "path": "GearGrid",
+      "enabled": true,
+      "description": "Shows your equipped gear as a compact grid of item icons in the game's own window style, with a tooltip on hover. A redraw of Equipviewer.",
+      "conflicts": []
+    },
+    {
+      "name": "PREMAforge",
+      "folder": "PREMAforge",
+      "repo": "Valdimar/PREMAforge",
+      "path": "PREMAforge",
+      "enabled": true,
+      "description": "Tracks building the ultimate weapons (Prime, Relic, Empyrean, Mythic, Ergon, Aeonic): the step you're on, what it needs and how much you have.",
+      "conflicts": []
+    },
+    {
+      "name": "LimbusLedger",
+      "folder": "LimbusLedger",
+      "repo": "Valdimar/LimbusLedger",
+      "path": "LimbusLedger",
+      "enabled": true,
+      "description": "Tracks the four chests in Apollyon and Temenos and which one gave the bonus units, with a history and stats for every run.",
+      "conflicts": []
+    },
+    {
+      "name": "BirdBrain",
+      "folder": "BirdBrain",
+      "repo": "Valdimar/BirdBrain",
+      "path": "BirdBrain",
+      "enabled": true,
+      "description": "Chocobo digging and raising in one addon: auto-dig, finds, prices and zone stats, plus care plans, food, stats and racing, in game-style windows.",
+      "conflicts": []
+    },
+    {
+      "name": "Job-HUD",
+      "folder": "Job-HUD",
+      "repo": "Valdimar/Job-HUD",
+      "path": "Job-HUD",
+      "enabled": true,
+      "description": "A panel for the job you're on: ability cooldown grid, buffs, target debuffs, Treasure Hunter, skillchain and burst windows, and who has hate.",
+      "conflicts": []
+    },
+    {
+      "name": "GalliMeter",
+      "folder": "GalliMeter",
+      "repo": "Valdimar/GalliMeter",
+      "path": "GalliMeter",
+      "enabled": true,
+      "description": "Sortie run tracker: gallimaufry gained, the eight sectors, boss fights with damage shares, drops and kill splits, with optional Discord posts.",
+      "conflicts": []
+    }
+  ]
+}

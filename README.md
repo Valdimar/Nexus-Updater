@@ -1,2 +1,113 @@
 # Nexus-Updater
-Nexus Updater for Valdimar's suite of addons for FFXI.
+
+Installs and updates Windower addons **from outside the game**: from your GitHub repos, or from a folder of
+zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
+text editor and read it.
+
+**Status: version 0.5, not run yet** (written without a PowerShell to test it on). Nothing changes until you've
+seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+
+## Use
+
+Get it from https://github.com/Valdimar/Nexus-Updater (Code > Download ZIP), unzip it anywhere (the folder name
+doesn't matter), and double-click `Nexus-Updater.bat`. From then on it can update itself (see below).
+
+**First run:** a folder window opens: pick your **Windower4 folder** (the one that contains `addons`; picking the
+`addons` folder itself works too). It's remembered in `my-addons.json`, and every addon is installed **inside it**:
+`<Windower4>\addons\<addon folder>` (the script prints that path each time). Then it lists the ten addons (Nexus, Ailment, Attainment, GearLens, GearGrid, PREMAforge,
+LimbusLedger, BirdBrain, Job-HUD, GalliMeter), **Nexus is always installed** and can't be taken off your list. It lists every addon with a line on what it does. Type the ones you want (`1,3,5-7`, a name, or
+`a` for everything available; Enter for none). It shows a plan (install / update / up to date), asks
+`Do it now? (y/N)`, then installs only those. Your choice is saved in `my-addons.json` next to the script.
+
+**Every later run** asks what you want:
+
+1. **Update my addons**: checks the ones on your list and offers the newer ones.
+2. **Add more addons**: the same list, with what's already yours marked.
+3. **Stop managing an addon**: takes it off your list (no files are deleted).
+4. **Change my Windower folder**: pick the folder again.
+5. **U**: update Nexus-Updater itself (see below).
+6. **Q**: quit.
+
+Addons already in your Windower folder are marked in the list, so you can put them on your list too.
+After an install, in game: `//lua load <folder>` for new ones and `//nx reload all` for updated ones.
+
+## Updating the updater
+
+At start it reads the version line in `Nexus-Updater.ps1` on GitHub (Valdimar/Nexus-Updater) and prints one line:
+up to date, or **NEW VERSION available** (then the U line in the menu is yellow too). It only reads; nothing changes.
+
+Choose **U** (or run `Nexus-Updater.bat -SelfUpdate`) to get the latest files. It shows both versions and asks
+`(y/N)`, downloads the repo, copies the files that changed next to the script, and restarts the new version in the
+same window. The files it replaces are saved first in `updater-backups\v<old version>-<time>\`.
+
+- **Kept:** `my-addons.json` (your list and Windower folder) is never touched. In `addons.json` your own
+  `windower` and `branch` are put back into the new copy; the addon list itself comes from GitHub (that's how new
+  addons and repos reach you).
+- U when already up to date asks whether to download it again anyway (handy if a file got damaged).
+- No check with `-ZipFolder` or `-NoSelfCheck`; `-DryRun` shows the versions but changes nothing.
+- Where it looks is `updater` in `addons.json` (`repo`, `branch`, `path`; `path` blank = files at the repo root).
+
+## Setup
+
+Edit `addons.json`:
+- `windower`: optional; your Windower4 folder if you'd rather not use the picker (the picker's choice, saved in
+  `my-addons.json`, is used first).
+- `branch`: the branch to read (default `main`).
+- each addon: `name`, `folder` (under `addons\`), `repo` (`owner/name`), `path` (the addon's folder inside the
+  repo; blank if the repo root is the addon), `enabled` (false = no repo yet, shown greyed and not installable),
+  `description` (the line in the list) and `conflicts` (addons that do the same job; it warns, it doesn't block).
+  Switch `enabled` on as you create each repo.
+
+## Options
+
+`-ZipFolder D:\Downloads` (use zips such as `GearGrid-v0.10.zip` in that folder instead of GitHub; an addon
+counts as available when a zip for it is there), `-Windower "C:\Path\Windower4"`, `-List` (just list),
+`-Update` (update your list, no menu), `-Add Nexus,GearGrid` (add and install, no menu), `-DryRun`, `-Yes`
+(skip the y/N question), `-Config <file>`, `-SelfUpdate` (update the updater, then stop), `-NoSelfCheck` (skip the
+check at start). Example: `Nexus-Updater.bat -DryRun`.
+
+## What it does and doesn't do
+
+- Newer = a higher `_addon.version` in the addon's main `.lua` (0.10 beats 0.9).
+- Before changing an addon it zips the installed folder (settings included) into `Windower4\addon-backups\`.
+- It never touches `data\`. It never replaces an existing `libs\*.dll` (loaded DLLs are locked, and you build
+  yours); a missing DLL from the repo is added, a different one is reported.
+- An addon that ships C++ source (`plugin\`) but has no DLL yet is flagged: build it once (`plugin\build.bat`);
+  until then it uses its text fallback.
+- If a file is locked it stops and says which addon to unload.
+- Public repos need nothing. For a **private** repo set `$env:GITHUB_TOKEN = '...'` in the PowerShell window
+  first; it is never saved.
+- It only talks to `github.com` / `api.github.com` / `raw.githubusercontent.com`, over https, and only writes
+  inside `Windower4\addons`, `addon-backups`, `my-addons.json`, your temp folder and, when you update the updater,
+  its own folder (its files and `updater-backups`).
+
+## Later
+
+A small window like Trust's installer (the same list with check boxes and an Update button) can sit on top of
+the same logic.
+
+## Version history
+
+- **0.5** - The updater has its own repo, Valdimar/Nexus-Updater (files at the repo root; it used to sit in the
+  Nexus repo's `Nexus-Updater/` folder). It checks that repo for a newer updater at start, and menu choice **U** /
+  `-SelfUpdate` downloads and installs it (backup in `updater-backups\`, your settings kept, restarts itself).
+  New options `-SelfUpdate`, `-NoSelfCheck`; `updater` in `addons.json`. `Nexus-Updater.bat` runs everything inside
+  one `( )` block so it can be replaced while it runs.
+
+- **0.4.7** - Ailment's and GearLens's repos (Valdimar/Ailment, Valdimar/GearLens) are switched on in `addons.json`: every addon in the list now has a repo.
+- **0.4.6** - GearGrid's repo (Valdimar/GearGrid) is switched on in `addons.json`.
+- **0.4.5** - LimbusLedger's repo (Valdimar/LimbusLedger) is switched on in `addons.json`.
+- **0.4.4** - BirdBrain's repo (Valdimar/BirdBrain, addon in its `BirdBrain/` folder) is switched on in `addons.json`.
+- **0.4.3** - Nexus's repo (Valdimar/Nexus, which also holds this updater) is switched on in `addons.json`.
+- **0.4.2** - GalliMeter's repo (Valdimar/GalliMeter) is switched on in `addons.json`.
+- **0.4.1** - Attainment's repo (Valdimar/Attainment) is switched on in `addons.json`.
+- **0.4** - You choose the Windower4 folder with a folder picker (first run, or option 4); it's saved, and addons are
+  installed inside its `addons` folder. The usual places are only where the picker starts, never used unasked.
+- **0.3.1** - PREMAforge's repo (Valdimar/PREMAforge) is switched on in `addons.json`.
+- **0.3** - The list is Nexus, Ailment, Attainment, GearLens, GearGrid, PREMAforge, LimbusLedger, BirdBrain, Job-HUD
+  and GalliMeter. Nexus is always installed (`"required": true` in `addons.json`): added to your list on every run,
+  can't be removed from it. Only Job-HUD has a repo so far; the rest are greyed until `enabled` is switched on.
+- **0.2** - Pick which addons to install, saved in `my-addons.json`; later runs offer Update / Add more / Stop
+  managing; a line on what each addon does; asks before changing anything; conflict and missing-DLL notes.
+  `-Apply` and `-Only` are gone (the question replaces `-Apply`).
+- **0.1** - First version: checks and updates every enabled addon; dry run unless `-Apply`.
