@@ -47,7 +47,7 @@ param(
 
 # This updater's own version. The self-update compares it with the same line in the copy on GitHub,
 # piece by piece like addon versions (0.10 > 0.9). Bump it with every release of the updater.
-$UpdaterVersion = '0.6'
+$UpdaterVersion = '0.6.1'
 
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
@@ -323,9 +323,11 @@ function Test-UpdaterUpdate {
     $script:remoteUpdater = $remote
     if (-not $remote) { Write-Host "Updater:  v$UpdaterVersion (couldn't check GitHub for a newer one)" -ForegroundColor DarkGray; return }
     $cmp = Compare-Version $remote $UpdaterVersion
+    # raw.githubusercontent.com caches for up to 5 minutes, so a push can take that long to show here;
+    # U itself reads the version from the downloaded zip, which is always current
     if ($cmp -gt 0) { Write-Host "Updater:  v$UpdaterVersion - NEW VERSION v$remote available: choose U in the menu (or run with -SelfUpdate)" -ForegroundColor Yellow }
     elseif ($cmp -lt 0) { Write-Host "Updater:  v$UpdaterVersion (newer than GitHub's v$remote)" -ForegroundColor DarkGray }
-    else { Write-Host "Updater:  v$UpdaterVersion (up to date)" -ForegroundColor DarkGray }
+    else { Write-Host "Updater:  v$UpdaterVersion (up to date as far as GitHub's cache says; U checks for sure)" -ForegroundColor DarkGray }
 }
 
 function Merge-AddonsJson {
@@ -343,22 +345,12 @@ function Merge-AddonsJson {
 }
 
 function Invoke-SelfUpdate {
-    # downloads the updater's repo, backs up the files it replaces, copies the new ones next to this
-    # script and returns $true when something changed (the caller restarts)
-    param([bool]$force)
+    # downloads the updater's repo (the zip, which isn't behind raw.githubusercontent.com's 5-minute cache),
+    # reads $UpdaterVersion from the downloaded copy, asks, backs up the files it replaces, copies the new
+    # ones next to this script and returns $true when something changed (the caller restarts)
     $u = Get-UpdaterSource
-    $remote = if ($script:remoteUpdater) { $script:remoteUpdater } else { Get-RemoteUpdaterVersion }
-    if (-not $remote) { Write-Host "Couldn't read the updater's version on GitHub ($($u.Repo)). Nothing changed." -ForegroundColor Yellow; return $false }
-    $cmp = Compare-Version $remote $UpdaterVersion
     Write-Host ''
-    Write-Host "Nexus-Updater: this copy v$UpdaterVersion, GitHub ($($u.Repo)) v$remote"
-    if ($cmp -le 0 -and -not $force) { Write-Host 'The updater is up to date.' -ForegroundColor Green; return $false }
-    if ($DryRun) { Write-Host 'Dry run: the updater was not changed.' -ForegroundColor Yellow; return $false }
-    if (-not $Yes) {
-        $q = if ($cmp -gt 0) { "Update the updater to v$remote? Its old files are backed up first. (y/N)" } else { "Download v$remote again anyway? (y/N)" }
-        $ans = Read-Host $q
-        if ($ans -notmatch '^(y|yes)$') { Write-Host 'Nothing changed.'; return $false }
-    }
+    Write-Host "Downloading Nexus-Updater from GitHub ($($u.Repo))..."
     $tmp = Join-Path ([IO.Path]::GetTempPath()) ('nexus-updater-self-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     try {
@@ -377,7 +369,22 @@ function Invoke-SelfUpdate {
         $tops = @(Get-ChildItem -Path $ex -Directory); $loose = @(Get-ChildItem -Path $ex -File)
         if ($tops.Count -eq 1 -and $loose.Count -eq 0) { $root = $tops[0].FullName }
         if ($u.Path) { $root = Join-Path $root $u.Path }
-        if (-not (Test-Path (Join-Path $root 'Nexus-Updater.ps1'))) { throw "the download has no Nexus-Updater.ps1 (repo $($u.Repo), path '$($u.Path)')" }
+        $newPs1 = Join-Path $root 'Nexus-Updater.ps1'
+        if (-not (Test-Path $newPs1)) { throw "the download has no Nexus-Updater.ps1 (repo $($u.Repo), path '$($u.Path)')" }
+        $remote = $null
+        if ((Get-Content -Raw -Path $newPs1) -match '(?m)^\s*\$UpdaterVersion\s*=\s*[''"]([^''"]+)[''"]') { $remote = $Matches[1] }
+        if (-not $remote) { throw "the downloaded Nexus-Updater.ps1 has no `$UpdaterVersion line" }
+        $script:remoteUpdater = $remote
+        $cmp = Compare-Version $remote $UpdaterVersion
+        Write-Host "Nexus-Updater: this copy v$UpdaterVersion, GitHub v$remote"
+        if ($DryRun) { Write-Host 'Dry run: the updater was not changed.' -ForegroundColor Yellow; return $false }
+        if (-not $Yes) {
+            if ($cmp -gt 0) { $q = "Update the updater to v$remote? Its old files are backed up first. (y/N)" }
+            elseif ($cmp -eq 0) { $q = "You already have the latest. Put GitHub's files back anyway (fixes damaged files)? (y/N)" }
+            else { $q = "Your copy is newer than GitHub's. Replace it with v$remote anyway? (y/N)" }
+            $ans = Read-Host $q
+            if ($ans -notmatch '^(y|yes)$') { Write-Host 'Nothing changed.'; return $false }
+        } elseif ($cmp -le 0) { Write-Host 'The updater is up to date.' -ForegroundColor Green; return $false }
 
         # what changes: every file except git files, your list and old backups
         $rootFull = (Resolve-Path $root).Path.TrimEnd('\')
@@ -387,8 +394,8 @@ function Invoke-SelfUpdate {
             if ($rel -match '^(\.git|\.github)(\\|$)' -or $rel -match '^\.gitignore$') { continue }
             if ($rel -ieq 'my-addons.json' -or $rel -match '^updater-backups(\\|$)') { continue }
             $target = Join-Path $here $rel
+            $text = $null
             if ($rel -ieq 'addons.json') { $text = Merge-AddonsJson $Config $f.FullName }
-            else { $text = $null }
             if ((Test-Path $target) -and $null -eq $text -and (Get-FileHash $f.FullName).Hash -eq (Get-FileHash $target).Hash) { continue }
             if ((Test-Path $target) -and $null -ne $text -and (Get-Content -Raw -Path $target) -eq $text) { continue }
             $changes += [pscustomobject]@{ Rel = $rel; Src = $f.FullName; Target = $target; Text = $text }
@@ -731,7 +738,7 @@ if ($DryRun) { Write-Host 'DRY RUN: nothing will be changed.' -ForegroundColor Y
 
 # the updater itself: -SelfUpdate does only that; otherwise a quick check (not with zips, or -NoSelfCheck)
 if ($SelfUpdate) {
-    if (Invoke-SelfUpdate $false) { Write-Host 'Run Nexus-Updater.bat again to use it.' }
+    if (Invoke-SelfUpdate) { Write-Host 'Run Nexus-Updater.bat again to use it.' }
     return
 }
 if (-not $NoSelfCheck -and -not $ZipFolder) { Test-UpdaterUpdate }
@@ -787,6 +794,6 @@ while ($true) {
         if ($w) { Set-Windower $w; Save-Mine $mine; Write-Host "Windower folder: $w"; Write-Host "Addons install into: $addonsDir\<addon folder>" }
         else { Write-Host 'No change (that folder has no addons folder inside it).' -ForegroundColor Yellow }
     }
-    elseif ($c -match '^\s*[uU]') { if (Invoke-SelfUpdate $true) { Restart-Updater } }
+    elseif ($c -match '^\s*[uU]') { if (Invoke-SelfUpdate) { Restart-Updater } }
     elseif ($c -match '^\s*[qQ]' -or -not $c) { break }
 }

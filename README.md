@@ -4,7 +4,7 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.6, not run yet** (written without a PowerShell to test it on). Nothing changes until you've
+**Status: version 0.6.1, run once by Valdimar (0.5's update and U menu worked)** (written without a PowerShell to test it on). Nothing changes until you've
 seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
@@ -51,15 +51,17 @@ for a file that hasn't changed, so nothing is read at all. A line like
 
 At start it reads the version line in `Nexus-Updater.ps1` on GitHub (Valdimar/Nexus-Updater) and prints one line:
 up to date, or **NEW VERSION available** (then the U line in the menu is yellow too). It only reads; nothing changes.
+That file goes through GitHub's raw-file cache, which can lag a push by up to 5 minutes, so right after a push the
+start line can still say up to date.
 
-Choose **U** (or run `Nexus-Updater.bat -SelfUpdate`) to get the latest files. It shows both versions and asks
-`(y/N)`, downloads the repo, copies the files that changed next to the script, and restarts the new version in the
+Choose **U** (or run `Nexus-Updater.bat -SelfUpdate`) to get the latest files. It downloads the repo's zip (not
+cached, so always current), reads the version in it, shows both versions and asks `(y/N)`, downloads the repo, copies the files that changed next to the script, and restarts the new version in the
 same window. The files it replaces are saved first in `updater-backups\v<old version>-<time>\`.
 
 - **Kept:** `my-addons.json` (your list and Windower folder) is never touched. In `addons.json` your own
   `windower` and `branch` are put back into the new copy; the addon list itself comes from GitHub (that's how new
   addons and repos reach you).
-- U when already up to date asks whether to download it again anyway (handy if a file got damaged).
+- U when already up to date asks whether to put GitHub's files back anyway (handy if a file got damaged).
 - No check with `-ZipFolder` or `-NoSelfCheck`; `-DryRun` shows the versions but changes nothing.
 - Where it looks is `updater` in `addons.json` (`repo`, `branch`, `path`; `path` blank = files at the repo root).
 
@@ -104,6 +106,9 @@ the same logic.
 
 ## Version history
 
+- **0.6.1** - U / `-SelfUpdate` read the version from the zip they download, not from the raw file. In 0.5-0.6 U
+  reused the start-of-run check, which can be up to 5 minutes stale: right after the 0.6 push, Valdimar's U said
+  "GitHub v0.5" (the zip it would have installed was already 0.6).
 - **0.6** - Quick check: reads only each addon's main `.lua` (all at once, with the ETag remembered in
   `my-addons.json` so unchanged files aren't read again) and downloads only addons that have a newer version.
   `-FullCheck` for the old way. `addons.json`: every addon's `path` is blank (all ten repos have their files at the
