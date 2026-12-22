@@ -5,6 +5,7 @@
 //   -Status            -> the list: installed and latest version of every addon, your list, the updater's version
 //   -Set A,B,...       -> "Install / update": your list becomes the ticked addons; each is installed or updated
 //   -SelfUpdate        -> "Update Nexus-Updater": new files from GitHub (this .exe included), then a restart
+//   -Backups X         -> the Backups row: a folder, off, on or default
 // So the checks, backups and rules are the same ones the .bat uses.
 //
 // Written for the C# 5 compiler that comes with Windows (.NET Framework 4.x), so build.bat needs nothing
@@ -26,8 +27,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.7.1.0")]
-[assembly: AssemblyFileVersion("0.7.1.0")]
+[assembly: AssemblyVersion("0.8.0.0")]
+[assembly: AssemblyFileVersion("0.8.0.0")]
 
 namespace NexusUpdater
 {
@@ -111,12 +112,18 @@ namespace NexusUpdater
         readonly string fakeStatus = Environment.GetEnvironmentVariable("NXU_FAKE_STATUS"); // for testing the window
         string windower;
         string updaterVersion = "?", latestUpdater;
+        string backupDir, backupDefault;
+        bool backupsOff, backupsCustom;
         bool busy, loading;
         readonly List<AddonInfo> addons = new List<AddonInfo>();
 
         readonly Label folderValue = new Label();
         readonly Button changeBtn = new Button();
         readonly Label updaterLabel = new Label();
+        readonly Label backupValue = new Label();
+        readonly CheckBox backupCheck = new CheckBox();
+        readonly Button backupBtn = new Button();
+        readonly LinkLabel backupDefaultLink = new LinkLabel();
         readonly Button selfBtn = new Button();
         readonly ListView list = new ListView();
         readonly Label summary = new Label();
@@ -142,8 +149,9 @@ namespace NexusUpdater
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
-            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new Padding(10) };
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new Padding(10) };
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // folder
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // backups
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // updater
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 62f));   // addons
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // buttons
@@ -160,6 +168,29 @@ namespace NexusUpdater
             top.Controls.Add(changeBtn, 2, 0);
             root.Controls.Add(top, 0, 0);
 
+            // backups: where old versions go before an update, or none at all
+            var bk = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 5, RowCount = 1, Margin = new Padding(0, 0, 0, 4) };
+            bk.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120f));
+            bk.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
+            bk.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            bk.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            bk.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            bk.Controls.Add(new Label { Text = "Backups:", AutoSize = true, Anchor = AnchorStyles.Left, Font = new Font(Font, FontStyle.Bold) }, 0, 0);
+            backupValue.AutoSize = true; backupValue.Anchor = AnchorStyles.Left; backupValue.AutoEllipsis = true;
+            bk.Controls.Add(backupValue, 1, 0);
+            backupDefaultLink.Text = "use default"; backupDefaultLink.AutoSize = true; backupDefaultLink.Anchor = AnchorStyles.Right;
+            backupDefaultLink.Margin = new Padding(6, 6, 6, 0); backupDefaultLink.Visible = false;
+            backupDefaultLink.LinkClicked += delegate { SetBackups("default", "Backups back to the Windower folder..."); };
+            bk.Controls.Add(backupDefaultLink, 2, 0);
+            backupCheck.Text = "Save backups"; backupCheck.AutoSize = true; backupCheck.Anchor = AnchorStyles.Right;
+            backupCheck.Margin = new Padding(6, 5, 6, 0);
+            backupCheck.CheckedChanged += delegate { OnBackupCheck(); };
+            bk.Controls.Add(backupCheck, 3, 0);
+            backupBtn.Text = "Change..."; backupBtn.AutoSize = true; backupBtn.Anchor = AnchorStyles.Right;
+            backupBtn.Click += delegate { ChooseBackupFolder(); };
+            bk.Controls.Add(backupBtn, 4, 0);
+            root.Controls.Add(bk, 0, 1);
+
             // the updater's own version
             var upd = Row();
             updaterLabel.AutoSize = true; updaterLabel.Anchor = AnchorStyles.Left; updaterLabel.ForeColor = Grey;
@@ -168,7 +199,7 @@ namespace NexusUpdater
             selfBtn.Text = "Update Nexus-Updater"; selfBtn.AutoSize = true; selfBtn.Anchor = AnchorStyles.Right;
             selfBtn.Click += delegate { SelfUpdate(); };
             upd.Controls.Add(selfBtn, 2, 0);
-            root.Controls.Add(upd, 0, 1);
+            root.Controls.Add(upd, 0, 2);
 
             // the addons
             list.Dock = DockStyle.Fill;
@@ -187,7 +218,7 @@ namespace NexusUpdater
             list.ItemCheck += OnItemCheck;
             list.ItemChecked += OnItemChecked;
             list.Resize += delegate { FitLastColumn(); };
-            root.Controls.Add(list, 0, 2);
+            root.Controls.Add(list, 0, 3);
 
             // buttons
             var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, RowCount = 1, Margin = new Padding(0, 6, 0, 6) };
@@ -206,7 +237,7 @@ namespace NexusUpdater
             applyBtn.Text = "Install / update"; applyBtn.AutoSize = true; applyBtn.Font = new Font(Font, FontStyle.Bold);
             applyBtn.Click += delegate { Apply(); };
             bar.Controls.Add(applyBtn, 3, 0);
-            root.Controls.Add(bar, 0, 3);
+            root.Controls.Add(bar, 0, 4);
 
             // what the script prints
             log.Dock = DockStyle.Fill;
@@ -217,7 +248,7 @@ namespace NexusUpdater
             log.Font = new Font("Consolas", 9f);
             log.BackColor = Color.FromArgb(24, 24, 28);
             log.ForeColor = Color.FromArgb(220, 220, 220);
-            root.Controls.Add(log, 0, 4);
+            root.Controls.Add(log, 0, 5);
 
             AcceptButton = applyBtn;
             Shown += delegate { Start(); };
@@ -266,6 +297,7 @@ namespace NexusUpdater
         {
             busy = on;
             list.Enabled = !on;
+            backupCheck.Enabled = backupBtn.Enabled = backupDefaultLink.Enabled = !on && windower != null;
             changeBtn.Enabled = selfBtn.Enabled = allBtn.Enabled = refreshBtn.Enabled = applyBtn.Enabled = !on;
             UseWaitCursor = on;
             if (on) { summary.ForeColor = Grey; summary.Text = what; }
@@ -367,6 +399,10 @@ namespace NexusUpdater
             latestUpdater = Util.Str(d, "latestUpdater");
             string w = Util.Str(d, "windower");
             if (w != null) windower = w;
+            backupsOff = Util.Bool(d, "backupsOff");
+            backupsCustom = Util.Bool(d, "backupsCustom");
+            backupDir = Util.Str(d, "backups");
+            backupDefault = Util.Str(d, "backupsDefault");
             addons.Clear();
             object raw;
             if (d.TryGetValue("addons", out raw) && raw is IEnumerable)
@@ -399,6 +435,8 @@ namespace NexusUpdater
         {
             folderValue.Text = windower ?? "(not chosen yet)";
             folderValue.ForeColor = windower == null ? Orange : ForeColor;
+
+            ShowBackups();
 
             if (latestUpdater != null && Util.CompareVersion(latestUpdater, updaterVersion) > 0)
             {
@@ -573,7 +611,8 @@ namespace NexusUpdater
             if (msg.Length == 0) msg.AppendLine("Everything ticked looks up to date. Check them all again and update anything newer?");
             msg.AppendLine();
             msg.AppendLine("Addons go into " + Path.Combine(windower, "addons") + ".");
-            msg.AppendLine("Old versions are backed up first (addon-backups). Your settings (data folders) are never touched.");
+            if (backupsOff) msg.AppendLine("Backups are OFF: the old versions are replaced without a copy. Your settings (data folders) are never touched.");
+            else msg.AppendLine("Old versions are backed up first, into " + backupDir + ". Your settings (data folders) are never touched.");
             if (MessageBox.Show(this, msg.ToString(), "Nexus-Updater", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
 
             log.Clear();
@@ -583,6 +622,61 @@ namespace NexusUpdater
                 AppendLog(code == 0 ? "Done. In game: //lua load <folder> for new addons, //nx reload all for updated ones." : "The script stopped with an error (see above).");
                 Reload(true);
             });
+        }
+
+        // ---- backups ---------------------------------------------------------------------------------
+        void ShowBackups()
+        {
+            loading = true;
+            backupCheck.Checked = !backupsOff;
+            loading = false;
+            if (windower == null) { backupValue.Text = "(choose your Windower folder first)"; backupValue.ForeColor = Grey; backupDefaultLink.Visible = false; return; }
+            if (backupsOff)
+            {
+                backupValue.Text = "Off: old versions are not saved before an update";
+                backupValue.ForeColor = Orange;
+            }
+            else
+            {
+                backupValue.Text = (backupDir ?? backupDefault ?? "?") + (backupsCustom ? "" : "  (default)");
+                backupValue.ForeColor = ForeColor;
+            }
+            backupDefaultLink.Visible = backupsCustom && !backupsOff;
+            backupCheck.Enabled = backupBtn.Enabled = backupDefaultLink.Enabled = !busy;
+        }
+
+        void SetBackups(string value, string what)
+        {
+            RunScript("-Backups " + (value == "off" || value == "on" || value == "default" ? value : Quote(value)), what,
+                (code, lines) => { Reload(true); });
+        }
+
+        void OnBackupCheck()
+        {
+            if (loading || busy) return;
+            if (!backupCheck.Checked)
+            {
+                var r = MessageBox.Show(this, "Turn backups off?\n\nUpdates will then replace your addons without keeping a copy of the old version, so you can't go back to it. Your settings (data folders) are never touched either way.",
+                    "Nexus-Updater", MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
+                if (r != DialogResult.OK) { loading = true; backupCheck.Checked = true; loading = false; return; }
+                SetBackups("off", "Turning backups off...");
+            }
+            else SetBackups("on", "Turning backups on...");
+        }
+
+        void ChooseBackupFolder()
+        {
+            if (busy || windower == null) return;
+            using (var d = new FolderBrowserDialog())
+            {
+                d.Description = "Choose where to save addon backups. Before an update, the old version of the addon is zipped here.";
+                d.ShowNewFolderButton = true;
+                string start = backupDir ?? backupDefault;
+                if (start != null && Directory.Exists(start)) d.SelectedPath = start;
+                else if (windower != null) d.SelectedPath = windower;
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                SetBackups(d.SelectedPath, "Saving the backup folder...");
+            }
         }
 
         void ChooseFolder()

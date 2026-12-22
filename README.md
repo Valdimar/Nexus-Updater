@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.7.1.** Valdimar has run 0.5 and 0.6.2 (the quick check, the updater line and U worked);
-0.6.3 and 0.7 (the window) haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.8.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+0.7.1 and 0.8 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -23,6 +23,10 @@ One list, one check box per addon, with what's installed, what's on GitHub and a
   backups first, your `data` folders never touched, as with the .bat. What the script prints shows in the box below.
 - **Check again** asks GitHub again. **Tick all** ticks everything that has a repo.
 - **Change...** picks your Windower4 folder. On the first run it asks by itself.
+- **Backups:** where the old version of an addon is zipped before it's updated. **Change...** picks any folder
+  (a folder window, with Make New Folder); **use default** goes back to `Windower4\addon-backups`. Untick **Save
+  backups** to stop saving them (it asks first: without a backup you can't go back to the old version); tick it
+  again and your chosen folder comes back.
 - The line at the top shows the updater's own version; it turns orange when GitHub has a newer one, and
   **Update Nexus-Updater** gets it (the .exe included) and restarts the window.
 
@@ -45,8 +49,9 @@ LimbusLedger, BirdBrain, Job-HUD, GalliMeter), **Nexus is always installed** and
 2. **Add more addons**: the same list, with what's already yours marked.
 3. **Stop managing an addon**: takes it off your list (no files are deleted).
 4. **Change my Windower folder**: pick the folder again.
-5. **U**: update Nexus-Updater itself (see below).
-6. **Q**: quit.
+5. **Backups**: type a folder, `off`, `on` or `default`, or press Enter to pick a folder in a window.
+6. **U**: update Nexus-Updater itself (see below).
+7. **Q**: quit.
 
 Addons already in your Windower folder are marked in the list, so you can put them on your list too.
 After an install, in game: `//lua load <folder>` for new ones and `//nx reload all` for updated ones.
@@ -109,7 +114,8 @@ Edit `addons.json`:
 `-ZipFolder D:\Downloads` (use zips such as `GearGrid-v0.10.zip` in that folder instead of GitHub; an addon
 counts as available when a zip for it is there), `-Windower "C:\Path\Windower4"`, `-List` (just list),
 `-Update` (update your list, no menu), `-Add Nexus,GearGrid` (add and install, no menu), `-DryRun`, `-Yes`
-(skip the y/N question), `-Config <file>`, `-SelfUpdate` (update the updater, then stop), `-NoSelfCheck` (skip the
+(skip the y/N question), `-Config <file>`, `-Backups <folder>|off|on|default` (where old versions are saved, or
+not at all; remembered), `-SelfUpdate` (update the updater, then stop), `-NoSelfCheck` (skip the
 check at start), `-FullCheck` (download every addon to check, no quick check). For the window: `-Status` (prints
 one `NXU-STATUS <json>` line with every addon and version, asks nothing) and `-Set A,B` (your list becomes exactly
 these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRun`.
@@ -117,7 +123,9 @@ these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRu
 ## What it does and doesn't do
 
 - Newer = a higher `_addon.version` in the addon's main `.lua` (0.10 beats 0.9).
-- Before changing an addon it zips the installed folder (settings included) into `Windower4\addon-backups\`.
+- Before changing an addon it zips the installed folder (settings included) into `Windower4\addon-backups\`, or
+  the backup folder you chose, unless you switched backups off. The setting is kept in `my-addons.json`
+  (`backupDir`, `backupsOff`).
 - It never touches `data\`. It never replaces an existing `libs\*.dll` (loaded DLLs are locked, and you build
   yours); a missing DLL from the repo is added, a different one is reported.
 - An addon that ships C++ source (`plugin\`) but has no DLL yet is flagged: build it once (`plugin\build.bat`);
@@ -126,11 +134,14 @@ these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRu
 - Public repos need nothing. For a **private** repo set `$env:GITHUB_TOKEN = '...'` in the PowerShell window
   first; it is never saved.
 - It only talks to `github.com` / `api.github.com` / `raw.githubusercontent.com`, over https, and only writes
-  inside `Windower4\addons`, `addon-backups`, `my-addons.json`, your temp folder and, when you update the updater,
+  inside `Windower4\addons`, the backup folder, `my-addons.json`, your temp folder and, when you update the updater,
   its own folder (its files and `updater-backups`).
 
 ## Version history
 
+- **0.8** - You choose where addon backups go, or switch them off: the window's Backups row (folder window, Save
+  backups tick box, use default), menu choice 5 in the .bat, or `-Backups <folder>|off|on|default`. The y/N
+  question and the end of every update say where the backups went, or that they're off.
 - **0.7.1** - Fix: 0.7's Nexus-Updater.exe crashed on Windows at start ("Method not found: String.TrimEnd(Char)").
   It was built against Mono's library, which has an overload .NET Framework doesn't; it's now built against the
   .NET Framework 4.8 reference assemblies, so a call Windows lacks fails the build instead.

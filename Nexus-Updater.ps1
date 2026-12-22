@@ -24,6 +24,8 @@
    -FullCheck           download every addon to compare versions (skips the quick check below)
    -Status              (for Nexus-Updater.exe) print one line "NXU-STATUS <json>": every addon, yours or not,
                         installed and latest version; never asks anything, changes nothing but the check memory
+   -Backups <folder>    where old versions are backed up before an update (saved in my-addons.json);
+                        also -Backups off (no backups), on, or default (Windower4\addon-backups)
    -Set A,B,...         (for Nexus-Updater.exe) your list becomes exactly these (plus Nexus), and each one is
                         installed or updated; addons left out only leave the list, their files stay
 
@@ -48,12 +50,13 @@ param(
     [switch]$NoSelfCheck,
     [switch]$FullCheck,
     [switch]$Status,
-    [string[]]$Set = @()
+    [string[]]$Set = @(),
+    [string]$Backups = ''
 )
 
 # This updater's own version. The self-update compares it with the same line in the copy on GitHub,
 # piece by piece like addon versions (0.10 > 0.9). Bump it with every release of the updater.
-$UpdaterVersion = '0.7.1'
+$UpdaterVersion = '0.8'
 
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
@@ -63,6 +66,7 @@ try { if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = New-Objec
 # -File passes "-Add A,B" as one string "A,B": split names on commas ourselves
 $Add = @($Add | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $SetGiven = $PSBoundParameters.ContainsKey('Set')
+$BackupsGiven = $PSBoundParameters.ContainsKey('Backups')
 $Set = @($Set | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -81,6 +85,13 @@ $state = $null
 if (Test-Path $statePath) { try { $state = Get-Content -Raw -Path $statePath | ConvertFrom-Json } catch { $state = $null } }
 # what the quick check saw last time, per addon: url, etag, version (saved in my-addons.json as "remote")
 $remoteCache = @{}
+# where old versions are zipped before an update: your own folder (backupDir) or Windower4\addon-backups,
+# or not at all (backupsOff); a chosen folder is kept while backups are off, so turning them on brings it back
+$customBackup = $null; $backupsOff = $false
+if ($state) {
+    if ($state.backupDir) { $customBackup = [string]$state.backupDir }
+    if ($state.backupsOff -eq $true) { $backupsOff = $true }
+}
 if ($state -and $state.remote) { foreach ($pr in $state.remote.PSObject.Properties) { $remoteCache[$pr.Name] = $pr.Value } }
 
 function Resolve-Windower {
@@ -95,16 +106,17 @@ function Resolve-Windower {
 }
 
 function Pick-Folder {
-    param([string]$start)
+    param([string]$start, [string]$desc = 'Select your Windower4 folder (the one that contains "addons")', [bool]$newFolder = $false)
     try {
         Add-Type -AssemblyName System.Windows.Forms
         $d = New-Object System.Windows.Forms.FolderBrowserDialog
-        $d.Description = 'Select your Windower4 folder (the one that contains "addons")'
+        $d.Description = $desc
+        $d.ShowNewFolderButton = $newFolder
         if ($start -and (Test-Path $start)) { $d.SelectedPath = $start }
         if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { return $d.SelectedPath }
         return $null
     } catch {
-        return (Read-Host 'Type the path of your Windower4 folder (the one that contains "addons")')
+        return (Read-Host ('Type the path: ' + $desc))
     }
 }
 
@@ -130,7 +142,7 @@ function Set-Windower {
     param([string]$path)
     $script:win = $path
     $script:addonsDir = Join-Path $path 'addons'
-    $script:backupDir = Join-Path $path 'addon-backups'
+    $script:backupDir = if ($script:customBackup) { $script:customBackup } else { Join-Path $path 'addon-backups' }
 }
 
 $win = Resolve-Windower $Windower
@@ -150,7 +162,8 @@ function Load-Mine {
 }
 function Save-Mine {
     param([string[]]$names)
-    $o = [pscustomobject]@{ windower = $script:win; installed = @($names | Sort-Object -Unique); remote = $script:remoteCache }
+    $o = [pscustomobject]@{ windower = $script:win; installed = @($names | Sort-Object -Unique); remote = $script:remoteCache
+        backupDir = $script:customBackup; backupsOff = [bool]$script:backupsOff }
     $o | ConvertTo-Json -Depth 5 | Set-Content -Path $statePath -Encoding UTF8
 }
 function Save-Cache {
@@ -648,6 +661,32 @@ function Get-QuickVersion {
     return $null
 }
 
+# ---- backups ------------------------------------------------------------------------------------
+function Get-BackupLine {
+    if ($script:backupsOff) { return 'Backups: OFF (old versions are not saved before an update)' }
+    return ('Backups: ' + $script:backupDir)
+}
+
+function Set-Backups {
+    # 'off', 'on', 'default', or a folder; returns $true when it changed something
+    param([string]$v)
+    $v = $v.Trim().Trim('"')
+    if ($v -ieq 'off' -or $v -ieq 'none' -or $v -ieq 'no') { $script:backupsOff = $true }
+    elseif ($v -ieq 'on' -or $v -ieq 'yes') { $script:backupsOff = $false }
+    elseif ($v -ieq 'default') { $script:customBackup = $null; $script:backupsOff = $false }
+    elseif ($v) {
+        if ($v -match '^[A-Za-z]:$') { $v += '\' }
+        if (-not [IO.Path]::IsPathRooted($v)) { Write-Host "Give a full path (like D:\FFXI\addon-backups), not '$v'." -ForegroundColor Yellow; return $false }
+        try { New-Item -ItemType Directory -Force -Path $v | Out-Null }
+        catch { Write-Host "Can't use that folder: $($_.Exception.Message)" -ForegroundColor Yellow; return $false }
+        $full = (Resolve-Path $v).Path
+        if ($win -and $full.TrimEnd('\') -ieq (Join-Path $win 'addon-backups').TrimEnd('\')) { $script:customBackup = $null } else { $script:customBackup = $full }
+        $script:backupsOff = $false
+    } else { return $false }
+    if ($win) { Set-Windower $win }
+    return $true
+}
+
 # ---- install / update the given addons ---------------------------------------------------------
 function Invoke-Install {
     param($entries, [bool]$updateOnly)
@@ -720,13 +759,13 @@ function Invoke-Install {
         # 2. ask, then apply
         if ($DryRun) { Write-Host 'Dry run: nothing was changed.' -ForegroundColor Yellow; return @() }
         if (-not $Yes) {
-            $ans = Read-Host ('Do it now? Old versions are backed up first. (y/N)')
+            $ans = Read-Host $(if ($backupsOff) { 'Do it now? Backups are OFF: old versions are not saved. (y/N)' } else { 'Do it now? Old versions are backed up first. (y/N)' })
             if ($ans -notmatch '^(y|yes)$') { Write-Host 'Nothing changed.'; return @() }
         }
         foreach ($p in $plan) {
             $a = $p.A
             $installed = Join-Path $addonsDir $a.folder
-            if (Test-Path $installed) {
+            if ((Test-Path $installed) -and -not $backupsOff) {
                 New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
                 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
                 $bk = Join-Path $backupDir ("{0}-{1}-{2}.zip" -f $a.folder, $(if ($p.Old) { $p.Old } else { 'old' }), $stamp)
@@ -744,7 +783,7 @@ function Invoke-Install {
             $done += $a.name
         }
         Write-Host ''
-        Write-Host ('Backups: ' + $backupDir)
+        Write-Host (Get-BackupLine)
         Write-Host 'In game: load new ones with //lua load <folder>, and reload updated ones with //nx reload all (or //lua r <folder>).'
         return $done
     } finally {
@@ -839,6 +878,8 @@ function Write-Status {
     $o = [pscustomobject]@{
         version = $UpdaterVersion; latestUpdater = $(if ($quick) { Get-QuickVersion $UpdaterKey $quick } else { $null })
         windower = $win; first = (-not (Test-Path $statePath)); zip = [bool]$ZipFolder; addons = $list
+        backupsOff = [bool]$backupsOff; backups = $backupDir; backupsCustom = [bool]$customBackup
+        backupsDefault = $(if ($win) { Join-Path $win 'addon-backups' } else { $null })
     }
     Write-Output ('NXU-STATUS ' + ($o | ConvertTo-Json -Depth 5 -Compress))
 }
@@ -849,6 +890,7 @@ Write-Host ''
 Write-Host "Nexus-Updater v$UpdaterVersion" -ForegroundColor Cyan
 Write-Host "Windower: $win"
 Write-Host "Addons install into: $addonsDir\<addon folder>"
+Write-Host (Get-BackupLine)
 if ($ZipFolder) { Write-Host "Source:   zips in $ZipFolder" } else { Write-Host 'Source:   GitHub (repos in addons.json)' }
 if ($DryRun) { Write-Host 'DRY RUN: nothing will be changed.' -ForegroundColor Yellow }
 
@@ -871,6 +913,13 @@ if (-not $first -and -not $List) {
 }
 
 if ($List) { [void](Show-Catalog $mine); return }
+
+# -Backups (the window's Backups row, or by hand): change where old versions go, or switch them off / on
+if ($BackupsGiven) {
+    if ((Set-Backups $Backups) -and -not $DryRun) { Save-Mine $mine }
+    Write-Host (Get-BackupLine)
+    return
+}
 
 # -Set (Nexus-Updater.exe's Install / update button): the list becomes exactly these, each installed or updated
 if ($SetGiven) {
@@ -915,6 +964,7 @@ while ($true) {
     Write-Host '  2) Add more addons'
     Write-Host '  3) Stop managing an addon'
     Write-Host '  4) Change my Windower folder'
+    Write-Host ('  5) Backups (now: ' + $(if ($backupsOff) { 'OFF' } else { $backupDir }) + ')')
     $uLine = '  U) Update Nexus-Updater itself'
     if ($remoteUpdater -and (Compare-Version $remoteUpdater $UpdaterVersion) -gt 0) { Write-Host ($uLine + " (v$remoteUpdater available)") -ForegroundColor Yellow }
     else { Write-Host $uLine }
@@ -927,6 +977,13 @@ while ($true) {
         $w = Resolve-Windower (Pick-Folder $win)
         if ($w) { Set-Windower $w; Save-Mine $mine; Write-Host "Windower folder: $w"; Write-Host "Addons install into: $addonsDir\<addon folder>" }
         else { Write-Host 'No change (that folder has no addons folder inside it).' -ForegroundColor Yellow }
+    }
+    elseif ($c -match '^\s*5') {
+        Write-Host (Get-BackupLine)
+        $b = Read-Host 'Type a folder, "off" (no backups), "on", "default" (Windower4\addon-backups), or Enter to pick a folder in a window'
+        if (-not $b) { $b = Pick-Folder $backupDir 'Choose where to save addon backups (old versions are zipped there before an update)' $true }
+        if ($b -and (Set-Backups $b)) { Save-Mine $mine }
+        Write-Host (Get-BackupLine)
     }
     elseif ($c -match '^\s*[uU]') { if (Invoke-SelfUpdate) { Restart-Updater } }
     elseif ($c -match '^\s*[qQ]' -or -not $c) { break }
