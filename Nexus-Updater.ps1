@@ -22,6 +22,10 @@
    -SelfUpdate          update Nexus-Updater itself from its GitHub repo, then stop
    -NoSelfCheck         don't check GitHub for a newer Nexus-Updater at start
    -FullCheck           download every addon to compare versions (skips the quick check below)
+   -Status              (for Nexus-Updater.exe) print one line "NXU-STATUS <json>": every addon, yours or not,
+                        installed and latest version; never asks anything, changes nothing but the check memory
+   -Set A,B,...         (for Nexus-Updater.exe) your list becomes exactly these (plus Nexus), and each one is
+                        installed or updated; addons left out only leave the list, their files stay
 
  Quick check (0.6): before downloading an addon it reads only its main .lua from raw.githubusercontent.com,
  all addons at once, and remembers each file's ETag in my-addons.json. Next time GitHub answers "not
@@ -42,18 +46,27 @@ param(
     [switch]$Yes,
     [switch]$SelfUpdate,
     [switch]$NoSelfCheck,
-    [switch]$FullCheck
+    [switch]$FullCheck,
+    [switch]$Status,
+    [string[]]$Set = @()
 )
 
 # This updater's own version. The self-update compares it with the same line in the copy on GitHub,
 # piece by piece like addon versions (0.10 > 0.9). Bump it with every release of the updater.
-$UpdaterVersion = '0.6.3'
+$UpdaterVersion = '0.7'
 
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
+# run by Nexus-Updater.exe (output read by the window): send text as UTF-8
+try { if ([Console]::IsOutputRedirected) { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } } catch {}
+# -File passes "-Add A,B" as one string "A,B": split names on commas ourselves
+$Add = @($Add | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+$SetGiven = $PSBoundParameters.ContainsKey('Set')
+$Set = @($Set | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
+Remove-Item -Force -Path (Join-Path $here 'Nexus-Updater.exe.old') -ErrorAction SilentlyContinue
 $startParams = @{}; foreach ($k in $PSBoundParameters.Keys) { $startParams[$k] = $PSBoundParameters[$k] }
 $remoteUpdater = $null
 if (-not $Config) { $Config = Join-Path $here 'addons.json' }
@@ -123,8 +136,9 @@ function Set-Windower {
 $win = Resolve-Windower $Windower
 if (-not $win -and $state -and $state.windower) { $win = Resolve-Windower ([string]$state.windower) }
 if (-not $win -and $cfg.windower) { $win = Resolve-Windower ([string]$cfg.windower) }
-if (-not $win) { $win = Choose-Windower }
-Set-Windower $win
+# -Status never opens the folder picker: the window asks for the folder itself
+if (-not $win -and -not $Status) { $win = Choose-Windower }
+if ($win) { Set-Windower $win } else { $addonsDir = $null; $backupDir = $null }
 
 # ---- the list of addons you manage (saved locally) ----------------------------------------------
 function Load-Mine {
@@ -412,7 +426,16 @@ function Invoke-SelfUpdate {
         foreach ($c in $changes) {
             New-Item -ItemType Directory -Force -Path (Split-Path -Parent $c.Target) | Out-Null
             if ($null -ne $c.Text) { Set-Content -Path $c.Target -Value $c.Text -Encoding UTF8 }
-            else { Copy-Item -Path $c.Src -Destination $c.Target -Force }
+            else {
+                # a running .exe (Nexus-Updater.exe) can't be overwritten but can be renamed: move it to
+                # <name>.old (removed on the next start) and put the new one in its place
+                if ($c.Target -match '\.exe$' -and (Test-Path $c.Target)) {
+                    $old = $c.Target + '.old'
+                    Remove-Item -Force -Path $old -ErrorAction SilentlyContinue
+                    try { Copy-Item -Path $c.Src -Destination $c.Target -Force }
+                    catch { Move-Item -Force -Path $c.Target -Destination $old; Copy-Item -Path $c.Src -Destination $c.Target -Force }
+                } else { Copy-Item -Path $c.Src -Destination $c.Target -Force }
+            }
             Write-Host "  updated $($c.Rel)" -ForegroundColor Green
         }
         if (Test-Path $bk) { Write-Host "Old files: $bk" }
@@ -790,7 +813,38 @@ function Remove-Flow {
     return $new
 }
 
+# ---- for Nexus-Updater.exe ----------------------------------------------------------------------
+function Write-Status {
+    # one line, "NXU-STATUS " + JSON, with everything the window shows: never asks anything
+    $mine = @(Load-Mine)
+    $quick = $null
+    if (-not $ZipFolder) {
+        $specs = @($cfg.addons | Where-Object { Test-Available $_ } | ForEach-Object { Get-CheckSpec $_ })
+        if (-not $NoSelfCheck) { $specs += Get-UpdaterSpec }
+        $quick = Invoke-QuickChecks $specs
+        Save-Cache
+    }
+    $list = @()
+    foreach ($a in $cfg.addons) {
+        $inst = $null
+        if ($addonsDir) { $inst = Get-AddonVersion (Join-Path $addonsDir $a.folder) $a.folder }
+        $q = if ($quick) { $quick[$a.name] } else { $null }
+        $list += [pscustomobject]@{
+            name = [string]$a.name; folder = [string]$a.folder; description = [string]$a.description
+            required = ($a.required -eq $true); available = [bool](Test-Available $a)
+            mine = ($mine -contains $a.name); installed = $inst; latest = (Get-QuickVersion $a.name $quick)
+            via = $(if ($q) { [string]$q.Via } else { '' }); conflicts = @($a.conflicts | Where-Object { $_ })
+        }
+    }
+    $o = [pscustomobject]@{
+        version = $UpdaterVersion; latestUpdater = $(if ($quick) { Get-QuickVersion $UpdaterKey $quick } else { $null })
+        windower = $win; first = (-not (Test-Path $statePath)); zip = [bool]$ZipFolder; addons = $list
+    }
+    Write-Output ('NXU-STATUS ' + ($o | ConvertTo-Json -Depth 5 -Compress))
+}
+
 # ---- main ---------------------------------------------------------------------------------------
+if ($Status) { Write-Status; return }
 Write-Host ''
 Write-Host "Nexus-Updater v$UpdaterVersion" -ForegroundColor Cyan
 Write-Host "Windower: $win"
@@ -817,6 +871,24 @@ if (-not $first -and -not $List) {
 }
 
 if ($List) { [void](Show-Catalog $mine); return }
+
+# -Set (Nexus-Updater.exe's Install / update button): the list becomes exactly these, each installed or updated
+if ($SetGiven) {
+    $sel = @(); foreach ($n in $Set) { $e = Get-Entry $n; if ($e) { $sel += $e } else { Write-Host "Don't know '$n'." -ForegroundColor Yellow } }
+    $sel = @(Add-Required $sel @())
+    $names = @($sel | ForEach-Object { $_.name })
+    Warn-Conflicts $names
+    $dropped = @($mine | Where-Object { $names -notcontains $_ })
+    Write-Host ''
+    Write-Host ('Checking ' + $sel.Count + ' addon(s)...')
+    $ok = @(Invoke-Install $sel $false)
+    $new = @(); foreach ($s in $sel) { if ($ok -contains $s.name -or (Get-AddonVersion (Join-Path $addonsDir $s.folder) $s.folder)) { $new += $s.name } }
+    if (-not $DryRun) {
+        Save-Mine $new
+        if ($dropped.Count -gt 0) { Write-Host ('No longer on your list (files left as they are): ' + ($dropped -join ', ')) }
+    }
+    return
+}
 
 if ($Add.Count -gt 0) {
     $sel = @(); foreach ($n in $Add) { $e = Get-Entry $n; if ($e) { $sel += $e } else { Write-Host "Don't know '$n'." -ForegroundColor Yellow } }
