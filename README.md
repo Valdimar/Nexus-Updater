@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.6.1.** Valdimar has run 0.5 (updating an addon and the U menu worked); 0.6's quick check
-and 0.6.1 haven't been run yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.6.2.** Valdimar has run 0.5 (updating an addon and the U menu worked); 0.6-0.6.2 haven't been
+run yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -40,6 +40,9 @@ addon's main `.lua` from `raw.githubusercontent.com` (a few KB), for all addons 
 It also remembers each file's fingerprint (its ETag) in `my-addons.json`. Next run, GitHub answers "not modified"
 for a file that hasn't changed, so nothing is read at all. A line like
 `Quick check: 10 addon(s) in 0.6 s (9 unchanged since last time, 1 read)` shows what happened.
+
+The updater's own `Nexus-Updater.ps1` is checked in the same batch, so right above the list of addons you see
+`Nexus-Updater v0.6.2 (latest)`, or in yellow `NEW VERSION v... available: choose U in the menu to update it`.
 
 - If a main file can't be read, that addon falls back to the full download, as before.
 - GitHub's raw files can lag a push by up to 5 minutes. To check right after pushing, use `-FullCheck`, which
@@ -106,6 +109,9 @@ the same logic.
 
 ## Version history
 
+- **0.6.2** - The updater's version line sits above the addon list when you update, checked in the same quick
+  batch as the addons (its ETag remembered too), yellow when GitHub has a newer updater. The check at start uses
+  the same ETag. Fix: that start check could have created `my-addons.json` before the first-run picker.
 - **0.6.1** - U / `-SelfUpdate` read the version from the zip they download, not from the raw file. In 0.5-0.6 U
   reused the start-of-run check, which can be up to 5 minutes stale: right after the 0.6 push, Valdimar's U said
   "GitHub v0.5" (the zip it would have installed was already 0.6).

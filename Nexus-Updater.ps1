@@ -47,7 +47,7 @@ param(
 
 # This updater's own version. The self-update compares it with the same line in the copy on GitHub,
 # piece by piece like addon versions (0.10 > 0.9). Bump it with every release of the updater.
-$UpdaterVersion = '0.6.1'
+$UpdaterVersion = '0.6.2'
 
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
@@ -141,7 +141,8 @@ function Save-Mine {
 }
 function Save-Cache {
     # writes the quick-check memory, keeping the list as it is on disk (not on a dry run)
-    if ($DryRun) { return }
+    # never creates the file: a missing my-addons.json is what makes a run the first one
+    if ($DryRun -or -not (Test-Path $statePath)) { return }
     Save-Mine @(Load-Mine)
 }
 
@@ -297,37 +298,34 @@ function Get-UpdaterSource {
     return [pscustomobject]@{ Repo = $repo; Branch = $branch; Path = $path }
 }
 
-function Get-RemoteUpdaterVersion {
-    # reads $UpdaterVersion = '...' from Nexus-Updater.ps1 on GitHub; $null if it can't
+# the updater's own file goes through the same quick check as the addons (one more small request, with
+# its ETag remembered under this name), so its version can be shown above the addon list
+$UpdaterKey = '(Nexus-Updater)'
+function Get-UpdaterSpec {
     $u = Get-UpdaterSource
     $file = if ($u.Path) { ($u.Path.Trim('/') + '/Nexus-Updater.ps1') } else { 'Nexus-Updater.ps1' }
-    $headers = @{ 'User-Agent' = 'Nexus-Updater' }
-    if ($env:GITHUB_TOKEN) {
-        $url = "https://api.github.com/repos/$($u.Repo)/contents/$file`?ref=$($u.Branch)"
-        $headers['Authorization'] = "Bearer $($env:GITHUB_TOKEN)"
-        $headers['Accept'] = 'application/vnd.github.raw'
-    } else {
-        $url = "https://raw.githubusercontent.com/$($u.Repo)/$($u.Branch)/$file"
-    }
-    try {
-        $r = Invoke-WebRequest -UseBasicParsing -Uri $url -Headers $headers -TimeoutSec 10
-        $txt = [string]$r.Content
-        if ($txt -match '(?m)^\s*\$UpdaterVersion\s*=\s*[''"]([^''"]+)[''"]') { return $Matches[1] }
-    } catch { }
-    return $null
+    return [pscustomobject]@{ Name = $UpdaterKey; Urls = @("https://raw.githubusercontent.com/$($u.Repo)/$($u.Branch)/$file");
+        Pattern = '(?m)^\s*\$UpdaterVersion\s*=\s*[''"]([^''"]+)[''"]' }
+}
+
+function Show-UpdaterLine {
+    # one line with this updater's version and, when the quick check found one, GitHub's
+    # (raw.githubusercontent.com caches for up to 5 minutes, so a push can take that long to show here;
+    # U itself reads the version from the downloaded zip, which is always current)
+    param($remote)
+    if (-not $remote) { Write-Host "Nexus-Updater v$UpdaterVersion (couldn't check GitHub for a newer one)" -ForegroundColor DarkGray; return }
+    $cmp = Compare-Version $remote $UpdaterVersion
+    if ($cmp -gt 0) { Write-Host "Nexus-Updater v$UpdaterVersion  -  NEW VERSION v$remote available: choose U in the menu to update it" -ForegroundColor Yellow }
+    elseif ($cmp -lt 0) { Write-Host "Nexus-Updater v$UpdaterVersion (newer than GitHub's v$remote)" -ForegroundColor DarkGray }
+    else { Write-Host "Nexus-Updater v$UpdaterVersion (latest)" -ForegroundColor DarkGray }
 }
 
 function Test-UpdaterUpdate {
-    # quiet check at start: one line if there's a newer updater (or if it couldn't check)
-    $remote = Get-RemoteUpdaterVersion
-    $script:remoteUpdater = $remote
-    if (-not $remote) { Write-Host "Updater:  v$UpdaterVersion (couldn't check GitHub for a newer one)" -ForegroundColor DarkGray; return }
-    $cmp = Compare-Version $remote $UpdaterVersion
-    # raw.githubusercontent.com caches for up to 5 minutes, so a push can take that long to show here;
-    # U itself reads the version from the downloaded zip, which is always current
-    if ($cmp -gt 0) { Write-Host "Updater:  v$UpdaterVersion - NEW VERSION v$remote available: choose U in the menu (or run with -SelfUpdate)" -ForegroundColor Yellow }
-    elseif ($cmp -lt 0) { Write-Host "Updater:  v$UpdaterVersion (newer than GitHub's v$remote)" -ForegroundColor DarkGray }
-    else { Write-Host "Updater:  v$UpdaterVersion (up to date as far as GitHub's cache says; U checks for sure)" -ForegroundColor DarkGray }
+    # quiet check at start (the updater's file only)
+    $q = Invoke-QuickChecks @(Get-UpdaterSpec)
+    $script:remoteUpdater = Get-QuickVersion $UpdaterKey $q
+    Save-Cache
+    Show-UpdaterLine $script:remoteUpdater
 }
 
 function Merge-AddonsJson {
@@ -506,9 +504,15 @@ function Get-MainUrls {
     return ,$urls
 }
 
+function Get-CheckSpec {
+    # what the quick check reads for an addon: its main file's raw links and the version line
+    param($a)
+    return [pscustomobject]@{ Name = $a.name; Urls = (Get-MainUrls $a); Pattern = '_addon\.version\s*=\s*[''"]([^''"]+)[''"]' }
+}
+
 # runs in its own runspace (no access to this script's functions); returns Status fetched / unchanged / error
 $quickCheckScript = {
-    param([string[]]$urls, [string]$cachedUrl, [string]$etag, [string]$token)
+    param([string[]]$urls, [string]$cachedUrl, [string]$etag, [string]$token, [string]$pattern)
     $ErrorActionPreference = 'Stop'
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
     $order = @(); if ($cachedUrl) { $order += $cachedUrl }
@@ -520,7 +524,7 @@ $quickCheckScript = {
         try {
             $r = Invoke-WebRequest -UseBasicParsing -Uri $u -Headers $h -TimeoutSec 15
             $txt = [string]$r.Content
-            if ($txt -match '_addon\.version\s*=\s*[''"]([^''"]+)[''"]') {
+            if ($txt -match $pattern) {
                 $e = $null; try { $e = (@($r.Headers['ETag']) -join '') } catch { }
                 return [pscustomobject]@{ Status = 'fetched'; Url = $u; ETag = $e; Version = $Matches[1] }
             }
@@ -535,22 +539,24 @@ $quickCheckScript = {
 }
 
 function Invoke-QuickChecks {
-    # checks all the given addons at the same time; returns @{ name = result } and updates the memory
-    param($entries)
+    # checks all the given specs (Get-CheckSpec / Get-UpdaterSpec) at the same time; returns
+    # @{ name = result } and updates the memory
+    param($specs)
     $out = @{}
-    if ($entries.Count -eq 0) { return $out }
-    $pool = [runspacefactory]::CreateRunspacePool(1, [Math]::Min(8, $entries.Count))
+    $specs = @($specs)
+    if ($specs.Count -eq 0) { return $out }
+    $pool = [runspacefactory]::CreateRunspacePool(1, [Math]::Min(8, $specs.Count))
     $pool.Open()
     $jobs = @()
     try {
-        foreach ($a in $entries) {
-            $c = $script:remoteCache[$a.name]
+        foreach ($a in $specs) {
+            $c = $script:remoteCache[$a.Name]
             $cUrl = if ($c) { [string]$c.url } else { '' }
             $cTag = if ($c -and $c.version) { [string]$c.etag } else { '' }
             $ps = [powershell]::Create()
             $ps.RunspacePool = $pool
-            [void]$ps.AddScript($quickCheckScript.ToString()).AddArgument((Get-MainUrls $a)).AddArgument($cUrl).AddArgument($cTag).AddArgument([string]$env:GITHUB_TOKEN)
-            $jobs += [pscustomobject]@{ Name = $a.name; PS = $ps; Handle = $ps.BeginInvoke() }
+            [void]$ps.AddScript($quickCheckScript.ToString()).AddArgument([string[]]$a.Urls).AddArgument($cUrl).AddArgument($cTag).AddArgument([string]$env:GITHUB_TOKEN).AddArgument([string]$a.Pattern)
+            $jobs += [pscustomobject]@{ Name = $a.Name; PS = $ps; Handle = $ps.BeginInvoke() }
         }
         foreach ($j in $jobs) {
             $res = $null
@@ -566,13 +572,13 @@ function Invoke-QuickChecks {
 }
 
 function Get-QuickVersion {
-    # the version GitHub has for this addon according to the quick check, or $null (then download to check)
-    param($a, $quick)
+    # the version GitHub has for this name according to the quick check, or $null (then download to check)
+    param([string]$name, $quick)
     if (-not $quick) { return $null }
-    $q = $quick[$a.name]
+    $q = $quick[$name]
     if (-not $q) { return $null }
     if ($q.Status -eq 'fetched') { return $q.Version }
-    if ($q.Status -eq 'unchanged' -and $script:remoteCache[$a.name]) { return [string]$script:remoteCache[$a.name].version }
+    if ($q.Status -eq 'unchanged' -and $script:remoteCache[$name]) { return [string]$script:remoteCache[$name].version }
     return $null
 }
 
@@ -583,28 +589,37 @@ function Invoke-Install {
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $plan = @(); $rows = @(); $done = @()
     try {
-        # 0. quick check (GitHub only): read just the main .lua of each installed addon, all at once
+        # 0. quick check (GitHub only): read just the main .lua of each installed addon, plus the
+        #    updater's own file, all at once
         $quick = $null
+        $toCheck = @()
         if (-not $ZipFolder -and -not $FullCheck) {
             $toCheck = @($entries | Where-Object { (Test-Available $_) -and (Get-AddonVersion (Join-Path $addonsDir $_.folder) $_.folder) })
+        }
+        $specs = @($toCheck | ForEach-Object { Get-CheckSpec $_ })
+        $withUpdater = (-not $ZipFolder -and -not $NoSelfCheck)
+        if ($withUpdater) { $specs += Get-UpdaterSpec }
+        if ($specs.Count -gt 0) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $quick = Invoke-QuickChecks $specs
+            if ($withUpdater) { $script:remoteUpdater = Get-QuickVersion $UpdaterKey $quick }
             if ($toCheck.Count -gt 0) {
-                $sw = [Diagnostics.Stopwatch]::StartNew()
-                $quick = Invoke-QuickChecks $toCheck
-                $nU = @($quick.Values | Where-Object { $_ -and $_.Status -eq 'unchanged' }).Count
-                $nF = @($quick.Values | Where-Object { $_ -and $_.Status -eq 'fetched' }).Count
+                $mineQ = @($toCheck | ForEach-Object { $quick[$_.name] })
+                $nU = @($mineQ | Where-Object { $_ -and $_.Status -eq 'unchanged' }).Count
+                $nF = @($mineQ | Where-Object { $_ -and $_.Status -eq 'fetched' }).Count
                 $nE = $toCheck.Count - $nU - $nF
                 $msg = "Quick check: $($toCheck.Count) addon(s) in {0:N1} s ($nU unchanged since last time, $nF read" -f $sw.Elapsed.TotalSeconds
                 if ($nE -gt 0) { $msg += ", $nE couldn't be read and will be downloaded to check" }
                 Write-Host ($msg + ')') -ForegroundColor DarkGray
-                Save-Cache
             }
+            Save-Cache
         }
 
         # 1. fetch each new copy (only when it may be newer) and compare versions
         foreach ($a in $entries) {
             $installed = Join-Path $addonsDir $a.folder
             $oldv = Get-AddonVersion $installed $a.folder
-            $qv = Get-QuickVersion $a $quick
+            $qv = Get-QuickVersion $a.name $quick
             if ($qv -and $oldv -and (Compare-Version $qv $oldv) -le 0) {
                 $rows += [pscustomobject]@{ Addon = $a.name; Installed = $oldv; Latest = $qv; Status = 'up to date' }
                 continue
@@ -629,6 +644,8 @@ function Invoke-Install {
             $rows += [pscustomobject]@{ Addon = $a.name; Installed = $oldv; Latest = $newv; Status = "will $what" }
         }
         Write-Host ''
+        # the updater's own version above the addon list (yellow when GitHub has a newer one)
+        if ($withUpdater) { Show-UpdaterLine $script:remoteUpdater }
         $rows | Format-Table -AutoSize | Out-Host
         if ($plan.Count -eq 0) { Write-Host 'Nothing to do.'; return @() }
 
@@ -741,9 +758,9 @@ if ($SelfUpdate) {
     if (Invoke-SelfUpdate) { Write-Host 'Run Nexus-Updater.bat again to use it.' }
     return
 }
-if (-not $NoSelfCheck -and -not $ZipFolder) { Test-UpdaterUpdate }
-
+# (after $first: the check saves my-addons.json, which would make a first run look like a later one)
 $first = -not (Test-Path $statePath)
+if (-not $NoSelfCheck -and -not $ZipFolder) { Test-UpdaterUpdate }
 $mine = @(Load-Mine)
 # remember the Windower folder you chose
 if (-not $DryRun -and -not $List -and (-not $state -or [string]$state.windower -ne $win)) { Save-Mine $mine }
