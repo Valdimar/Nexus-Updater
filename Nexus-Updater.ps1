@@ -47,7 +47,7 @@ param(
 
 # This updater's own version. The self-update compares it with the same line in the copy on GitHub,
 # piece by piece like addon versions (0.10 > 0.9). Bump it with every release of the updater.
-$UpdaterVersion = '0.6.2'
+$UpdaterVersion = '0.6.3'
 
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
@@ -304,14 +304,14 @@ $UpdaterKey = '(Nexus-Updater)'
 function Get-UpdaterSpec {
     $u = Get-UpdaterSource
     $file = if ($u.Path) { ($u.Path.Trim('/') + '/Nexus-Updater.ps1') } else { 'Nexus-Updater.ps1' }
-    return [pscustomobject]@{ Name = $UpdaterKey; Urls = @("https://raw.githubusercontent.com/$($u.Repo)/$($u.Branch)/$file");
+    return [pscustomobject]@{ Name = $UpdaterKey; Repo = $u.Repo; Branch = $u.Branch; Urls = @("https://raw.githubusercontent.com/$($u.Repo)/$($u.Branch)/$file");
         Pattern = '(?m)^\s*\$UpdaterVersion\s*=\s*[''"]([^''"]+)[''"]' }
 }
 
 function Show-UpdaterLine {
     # one line with this updater's version and, when the quick check found one, GitHub's
-    # (raw.githubusercontent.com caches for up to 5 minutes, so a push can take that long to show here;
-    # U itself reads the version from the downloaded zip, which is always current)
+    # (through GitHub's API this is at most about a minute behind a push; if the API didn't answer it came
+    # from the raw file, up to 5 minutes behind. U itself reads the version from the downloaded zip)
     param($remote)
     if (-not $remote) { Write-Host "Nexus-Updater v$UpdaterVersion (couldn't check GitHub for a newer one)" -ForegroundColor DarkGray; return }
     $cmp = Compare-Version $remote $UpdaterVersion
@@ -507,35 +507,72 @@ function Get-MainUrls {
 function Get-CheckSpec {
     # what the quick check reads for an addon: its main file's raw links and the version line
     param($a)
-    return [pscustomobject]@{ Name = $a.name; Urls = (Get-MainUrls $a); Pattern = '_addon\.version\s*=\s*[''"]([^''"]+)[''"]' }
+    $branch = if ($cfg.branch) { [string]$cfg.branch } else { 'main' }
+    return [pscustomobject]@{ Name = $a.name; Repo = [string]$a.repo; Branch = $branch; Urls = (Get-MainUrls $a); Pattern = '_addon\.version\s*=\s*[''"]([^''"]+)[''"]' }
 }
 
-# runs in its own runspace (no access to this script's functions); returns Status fetched / unchanged / error
+# runs in its own runspace (no access to this script's functions). Asks GitHub's API for the repo's latest
+# commit (cached there for 1 minute, not raw's 5; a "304 not modified" with the saved ETag doesn't count
+# against the 60-an-hour limit). Unchanged commit -> 'unchanged'. New commit -> reads the main file AT that
+# commit (its own address, so never stale) -> 'fetched'. If the API can't be used (limit reached, offline),
+# falls back to the raw file on the branch, which can lag a push by 5 minutes ('fetched' / 'unchanged' too).
 $quickCheckScript = {
-    param([string[]]$urls, [string]$cachedUrl, [string]$etag, [string]$token, [string]$pattern)
+    param([string[]]$urls, [string]$cachedUrl, [string]$etag, [string]$token, [string]$pattern,
+          [string]$repo, [string]$branch, [string]$cachedSha, [string]$apiEtag, [string]$cachedVersion)
     $ErrorActionPreference = 'Stop'
     try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
+    function Code($err) { $c = 0; try { $c = [int]$err.Exception.Response.StatusCode } catch { }; return $c }
+    function Tag($r) { $e = $null; try { $e = (@($r.Headers['ETag']) -join '') } catch { }; return $e }
     $order = @(); if ($cachedUrl) { $order += $cachedUrl }
     foreach ($u in $urls) { if ($order -notcontains $u) { $order += $u } }
+
+    # 1. the API: which commit is the branch on?
+    if ($repo -and $branch) {
+        $h = @{ 'User-Agent' = 'Nexus-Updater' }
+        if ($token) { $h['Authorization'] = "Bearer $token" }
+        if ($apiEtag -and $cachedSha -and $cachedVersion) { $h['If-None-Match'] = $apiEtag }
+        $sha = $null; $newApiTag = $null; $apiAnswered = $false
+        try {
+            $r = Invoke-WebRequest -UseBasicParsing -Uri "https://api.github.com/repos/$repo/commits/$branch" -Headers $h -TimeoutSec 15
+            if ([string]$r.Content -match '"sha"\s*:\s*"([0-9a-f]{40})"') { $sha = $Matches[1]; $newApiTag = Tag $r; $apiAnswered = $true }
+        } catch {
+            if ((Code $_) -eq 304) {
+                return [pscustomobject]@{ Status = 'unchanged'; Via = 'api'; Url = $cachedUrl; ETag = $etag; Version = $null; Sha = $cachedSha; ApiETag = $apiEtag }
+            }
+        }
+        if ($apiAnswered) {
+            if ($sha -eq $cachedSha -and $cachedVersion) {
+                return [pscustomobject]@{ Status = 'unchanged'; Via = 'api'; Url = $cachedUrl; ETag = $etag; Version = $null; Sha = $sha; ApiETag = $newApiTag }
+            }
+            $prefix = "https://raw.githubusercontent.com/$repo/$branch/"
+            foreach ($u in $order) {
+                if (-not $u.StartsWith($prefix)) { continue }
+                $at = "https://raw.githubusercontent.com/$repo/$sha/" + $u.Substring($prefix.Length)
+                try {
+                    $r = Invoke-WebRequest -UseBasicParsing -Uri $at -Headers @{ 'User-Agent' = 'Nexus-Updater' } -TimeoutSec 15
+                    if ([string]$r.Content -match $pattern) {
+                        return [pscustomobject]@{ Status = 'fetched'; Via = 'api'; Url = $u; ETag = (Tag $r); Version = $Matches[1]; Sha = $sha; ApiETag = $newApiTag }
+                    }
+                } catch { }
+            }
+        }
+    }
+
+    # 2. fallback: the raw file on the branch (can lag a push by up to 5 minutes)
     foreach ($u in $order) {
         $h = @{ 'User-Agent' = 'Nexus-Updater' }
         if ($token) { $h['Authorization'] = "token $token" }
         if ($etag -and $u -eq $cachedUrl) { $h['If-None-Match'] = $etag }
         try {
             $r = Invoke-WebRequest -UseBasicParsing -Uri $u -Headers $h -TimeoutSec 15
-            $txt = [string]$r.Content
-            if ($txt -match $pattern) {
-                $e = $null; try { $e = (@($r.Headers['ETag']) -join '') } catch { }
-                return [pscustomobject]@{ Status = 'fetched'; Url = $u; ETag = $e; Version = $Matches[1] }
+            if ([string]$r.Content -match $pattern) {
+                return [pscustomobject]@{ Status = 'fetched'; Via = 'raw'; Url = $u; ETag = (Tag $r); Version = $Matches[1]; Sha = $null; ApiETag = $null }
             }
         } catch {
-            # Windows PowerShell and PowerShell 7 both throw on 304 Not Modified: that means unchanged
-            $code = 0
-            try { $code = [int]$_.Exception.Response.StatusCode } catch { }
-            if ($code -eq 304) { return [pscustomobject]@{ Status = 'unchanged'; Url = $u; ETag = $etag; Version = $null } }
+            if ((Code $_) -eq 304) { return [pscustomobject]@{ Status = 'unchanged'; Via = 'raw'; Url = $u; ETag = $etag; Version = $null; Sha = $null; ApiETag = $null } }
         }
     }
-    return [pscustomobject]@{ Status = 'error'; Url = $null; ETag = $null; Version = $null }
+    return [pscustomobject]@{ Status = 'error'; Via = ''; Url = $null; ETag = $null; Version = $null; Sha = $null; ApiETag = $null }
 }
 
 function Invoke-QuickChecks {
@@ -553,9 +590,12 @@ function Invoke-QuickChecks {
             $c = $script:remoteCache[$a.Name]
             $cUrl = if ($c) { [string]$c.url } else { '' }
             $cTag = if ($c -and $c.version) { [string]$c.etag } else { '' }
+            $cSha = if ($c -and $c.sha) { [string]$c.sha } else { '' }
+            $cApi = if ($c -and $c.apietag) { [string]$c.apietag } else { '' }
+            $cVer = if ($c -and $c.version) { [string]$c.version } else { '' }
             $ps = [powershell]::Create()
             $ps.RunspacePool = $pool
-            [void]$ps.AddScript($quickCheckScript.ToString()).AddArgument([string[]]$a.Urls).AddArgument($cUrl).AddArgument($cTag).AddArgument([string]$env:GITHUB_TOKEN).AddArgument([string]$a.Pattern)
+            [void]$ps.AddScript($quickCheckScript.ToString()).AddArgument([string[]]$a.Urls).AddArgument($cUrl).AddArgument($cTag).AddArgument([string]$env:GITHUB_TOKEN).AddArgument([string]$a.Pattern).AddArgument([string]$a.Repo).AddArgument([string]$a.Branch).AddArgument($cSha).AddArgument($cApi).AddArgument($cVer)
             $jobs += [pscustomobject]@{ Name = $a.Name; PS = $ps; Handle = $ps.BeginInvoke() }
         }
         foreach ($j in $jobs) {
@@ -564,7 +604,10 @@ function Invoke-QuickChecks {
             $j.PS.Dispose()
             $out[$j.Name] = $res
             if ($res -and $res.Status -eq 'fetched') {
-                $script:remoteCache[$j.Name] = [pscustomobject]@{ url = $res.Url; etag = $res.ETag; version = $res.Version }
+                $script:remoteCache[$j.Name] = [pscustomobject]@{ url = $res.Url; etag = $res.ETag; version = $res.Version; sha = $res.Sha; apietag = $res.ApiETag }
+            } elseif ($res -and $res.Status -eq 'unchanged' -and $res.Via -eq 'api' -and $script:remoteCache[$j.Name]) {
+                $old = $script:remoteCache[$j.Name]
+                $script:remoteCache[$j.Name] = [pscustomobject]@{ url = $old.url; etag = $old.etag; version = $old.version; sha = $res.Sha; apietag = $res.ApiETag }
             }
         }
     } finally { $pool.Close(); $pool.Dispose() }
@@ -609,6 +652,8 @@ function Invoke-Install {
                 $nF = @($mineQ | Where-Object { $_ -and $_.Status -eq 'fetched' }).Count
                 $nE = $toCheck.Count - $nU - $nF
                 $msg = "Quick check: $($toCheck.Count) addon(s) in {0:N1} s ($nU unchanged since last time, $nF read" -f $sw.Elapsed.TotalSeconds
+                $nR = @($mineQ | Where-Object { $_ -and $_.Via -eq 'raw' }).Count
+                if ($nR -gt 0) { $msg += ", $nR via raw files because GitHub's API didn't answer: those can lag a push by 5 minutes" }
                 if ($nE -gt 0) { $msg += ", $nE couldn't be read and will be downloaded to check" }
                 Write-Host ($msg + ')') -ForegroundColor DarkGray
             }

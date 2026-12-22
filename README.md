@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.6.2.** Valdimar has run 0.5 (updating an addon and the U menu worked); 0.6-0.6.2 haven't been
-run yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.6.3.** Valdimar has run 0.5 and 0.6.2 (the quick check, the updater line and U worked);
+0.6.3 hasn't been run yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -33,20 +33,25 @@ After an install, in game: `//lua load <folder>` for new ones and `//nx reload a
 
 ## Checking is quick
 
-**Update my addons** doesn't download every addon to see whether it changed. It first reads only each installed
-addon's main `.lua` from `raw.githubusercontent.com` (a few KB), for all addons at the same time, and compares its
-`_addon.version` with yours. Only addons with a newer version are downloaded in full.
+**Update my addons** doesn't download every addon to see whether it changed. For all addons at the same time, it
+asks GitHub's API for each repo's latest commit. If that's the commit it saw last time, the addon is unchanged.
+If not, it reads only the addon's main `.lua` at that commit (a few KB) and compares its `_addon.version` with
+yours. Only addons with a newer version are downloaded in full.
 
-It also remembers each file's fingerprint (its ETag) in `my-addons.json`. Next run, GitHub answers "not modified"
-for a file that hasn't changed, so nothing is read at all. A line like
+It remembers each answer's fingerprint (its ETag) in `my-addons.json`, so next time GitHub answers "not modified"
+for a repo that hasn't changed and nothing is read. Those answers don't count against GitHub's limit of 60 API
+requests an hour without a sign-in, so normal use stays far below it. A line like
 `Quick check: 10 addon(s) in 0.6 s (9 unchanged since last time, 1 read)` shows what happened.
+
+A push shows up within about a minute (GitHub's API caches for 60 s). If the API doesn't answer (the limit is
+reached, say), that addon is checked through its raw file instead, which can lag a push by up to 5 minutes; the
+quick-check line says when that happened.
 
 The updater's own `Nexus-Updater.ps1` is checked in the same batch, so right above the list of addons you see
 `Nexus-Updater v0.6.2 (latest)`, or in yellow `NEW VERSION v... available: choose U in the menu to update it`.
 
 - If a main file can't be read, that addon falls back to the full download, as before.
-- GitHub's raw files can lag a push by up to 5 minutes. To check right after pushing, use `-FullCheck`, which
-  downloads every addon as 0.5 did.
+- To check the very moment after a push, use `-FullCheck`, which downloads every addon as 0.5 did.
 - `main` in `addons.json` names the main file when it isn't `<folder>.lua` (raw links are case-sensitive:
   Attainment's is `attainment.lua`).
 
@@ -109,6 +114,10 @@ the same logic.
 
 ## Version history
 
+- **0.6.3** - The quick check asks GitHub's API for each repo's latest commit (ETag remembered, so unchanged repos
+  cost a free "not modified"), then reads the main file at that commit. A push now shows within about a minute,
+  not up to 5: Valdimar's 0.6.2 still saw Job-HUD 4.8 a few minutes after 4.9 was pushed. Falls back to the raw
+  file when the API doesn't answer.
 - **0.6.2** - The updater's version line sits above the addon list when you update, checked in the same quick
   batch as the addons (its ETag remembered too), yellow when GitHub has a newer updater. The check at start uses
   the same ETag. Fix: that start check could have created `my-addons.json` before the first-run picker.
