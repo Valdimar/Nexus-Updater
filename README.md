@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.6.1, run once by Valdimar (0.5's update and U menu worked)** (written without a PowerShell to test it on). Nothing changes until you've
-seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.6.1.** Valdimar has run 0.5 (updating an addon and the U menu worked); 0.6's quick check
+and 0.6.1 haven't been run yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -55,8 +55,8 @@ That file goes through GitHub's raw-file cache, which can lag a push by up to 5 
 start line can still say up to date.
 
 Choose **U** (or run `Nexus-Updater.bat -SelfUpdate`) to get the latest files. It downloads the repo's zip (not
-cached, so always current), reads the version in it, shows both versions and asks `(y/N)`, downloads the repo, copies the files that changed next to the script, and restarts the new version in the
-same window. The files it replaces are saved first in `updater-backups\v<old version>-<time>\`.
+cached, so always current), reads the version in it, shows both versions and asks `(y/N)`, then copies the files that
+changed next to the script and restarts the new version in the same window. The files it replaces are saved first in `updater-backups\v<old version>-<time>\`.
 
 - **Kept:** `my-addons.json` (your list and Windower folder) is never touched. In `addons.json` your own
   `windower` and `branch` are put back into the new copy; the addon list itself comes from GitHub (that's how new
