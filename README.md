@@ -48,7 +48,7 @@ reached, say), that addon is checked through its raw file instead, which can lag
 quick-check line says when that happened.
 
 The updater's own `Nexus-Updater.ps1` is checked in the same batch, so right above the list of addons you see
-`Nexus-Updater v0.6.2 (latest)`, or in yellow `NEW VERSION v... available: choose U in the menu to update it`.
+`Nexus-Updater v0.6.3 (latest)`, or in yellow `NEW VERSION v... available: choose U in the menu to update it`.
 
 - If a main file can't be read, that addon falls back to the full download, as before.
 - To check the very moment after a push, use `-FullCheck`, which downloads every addon as 0.5 did.
@@ -59,8 +59,8 @@ The updater's own `Nexus-Updater.ps1` is checked in the same batch, so right abo
 
 At start it reads the version line in `Nexus-Updater.ps1` on GitHub (Valdimar/Nexus-Updater) and prints one line:
 up to date, or **NEW VERSION available** (then the U line in the menu is yellow too). It only reads; nothing changes.
-That file goes through GitHub's raw-file cache, which can lag a push by up to 5 minutes, so right after a push the
-start line can still say up to date.
+It's checked through GitHub's API like the addons, so a new push shows within about a minute (up to 5 if the
+API didn't answer).
 
 Choose **U** (or run `Nexus-Updater.bat -SelfUpdate`) to get the latest files. It downloads the repo's zip (not
 cached, so always current), reads the version in it, shows both versions and asks `(y/N)`, then copies the files that
