@@ -26,8 +26,8 @@ using System.Windows.Forms;
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.7.0.0")]
-[assembly: AssemblyFileVersion("0.7.0.0")]
+[assembly: AssemblyVersion("0.7.1.0")]
+[assembly: AssemblyFileVersion("0.7.1.0")]
 
 namespace NexusUpdater
 {

@@ -4,7 +4,7 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.7.** Valdimar has run 0.5 and 0.6.2 (the quick check, the updater line and U worked);
+**Status: version 0.7.1.** Valdimar has run 0.5 and 0.6.2 (the quick check, the updater line and U worked);
 0.6.3 and 0.7 (the window) haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
@@ -131,6 +131,9 @@ these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRu
 
 ## Version history
 
+- **0.7.1** - Fix: 0.7's Nexus-Updater.exe crashed on Windows at start ("Method not found: String.TrimEnd(Char)").
+  It was built against Mono's library, which has an overload .NET Framework doesn't; it's now built against the
+  .NET Framework 4.8 reference assemblies, so a call Windows lacks fails the build instead.
 - **0.7** - **Nexus-Updater.exe**: a window with a check box per addon (Nexus always ticked), versions, an Install /
   update button, the updater's own version and its update button. It runs the script for everything, through the new
   `-Status` and `-Set` options. Self-update can replace the running .exe (renamed to `.exe.old`, removed next start).
