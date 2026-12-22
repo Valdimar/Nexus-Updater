@@ -21,6 +21,11 @@
    -Config <file>       a different addons.json
    -SelfUpdate          update Nexus-Updater itself from its GitHub repo, then stop
    -NoSelfCheck         don't check GitHub for a newer Nexus-Updater at start
+   -FullCheck           download every addon to compare versions (skips the quick check below)
+
+ Quick check (0.6): before downloading an addon it reads only its main .lua from raw.githubusercontent.com,
+ all addons at once, and remembers each file's ETag in my-addons.json. Next time GitHub answers "not
+ modified" for an unchanged file, so nothing is read. Only addons with a newer version are downloaded.
 
  The updater keeps itself current too: at start it reads $UpdaterVersion from the copy on GitHub
  (Valdimar/Nexus-Updater, set under "updater" in addons.json) and says when there's a newer one; menu
@@ -36,12 +41,13 @@ param(
     [switch]$DryRun,
     [switch]$Yes,
     [switch]$SelfUpdate,
-    [switch]$NoSelfCheck
+    [switch]$NoSelfCheck,
+    [switch]$FullCheck
 )
 
 # This updater's own version. The self-update compares it with the same line in the copy on GitHub,
 # piece by piece like addon versions (0.10 > 0.9). Bump it with every release of the updater.
-$UpdaterVersion = '0.5'
+$UpdaterVersion = '0.6'
 
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
@@ -60,6 +66,9 @@ $statePath = Join-Path $here 'my-addons.json'
 # my-addons.json. Addons always go INSIDE it: <Windower4>\addons\<addon folder>.
 $state = $null
 if (Test-Path $statePath) { try { $state = Get-Content -Raw -Path $statePath | ConvertFrom-Json } catch { $state = $null } }
+# what the quick check saw last time, per addon: url, etag, version (saved in my-addons.json as "remote")
+$remoteCache = @{}
+if ($state -and $state.remote) { foreach ($pr in $state.remote.PSObject.Properties) { $remoteCache[$pr.Name] = $pr.Value } }
 
 function Resolve-Windower {
     # accepts the Windower4 folder, or its addons folder; returns the Windower4 folder or $null
@@ -127,8 +136,13 @@ function Load-Mine {
 }
 function Save-Mine {
     param([string[]]$names)
-    $o = [pscustomobject]@{ windower = $script:win; installed = @($names | Sort-Object -Unique) }
-    $o | ConvertTo-Json | Set-Content -Path $statePath -Encoding UTF8
+    $o = [pscustomobject]@{ windower = $script:win; installed = @($names | Sort-Object -Unique); remote = $script:remoteCache }
+    $o | ConvertTo-Json -Depth 5 | Set-Content -Path $statePath -Encoding UTF8
+}
+function Save-Cache {
+    # writes the quick-check memory, keeping the list as it is on disk (not on a dry run)
+    if ($DryRun) { return }
+    Save-Mine @(Load-Mine)
 }
 
 # ---- helpers ------------------------------------------------------------------------------------
@@ -471,6 +485,90 @@ function Read-Selection {
     return $out
 }
 
+# ---- quick check: read only each addon's main .lua --------------------------------------------
+function Get-MainUrls {
+    # raw links to the addon's main file: <path>/<main> first if there's a path, then <main> at the root.
+    # "main" in addons.json when the file isn't <folder>.lua (raw links are case-sensitive: attainment.lua)
+    param($a)
+    $branch = if ($cfg.branch) { $cfg.branch } else { 'main' }
+    $main = if ($a.main) { [string]$a.main } else { $a.folder + '.lua' }
+    $base = "https://raw.githubusercontent.com/$($a.repo)/$branch/"
+    $urls = @()
+    if ($a.path) { $urls += $base + ([string]$a.path).Trim('/') + '/' + $main }
+    $urls += $base + $main
+    return ,$urls
+}
+
+# runs in its own runspace (no access to this script's functions); returns Status fetched / unchanged / error
+$quickCheckScript = {
+    param([string[]]$urls, [string]$cachedUrl, [string]$etag, [string]$token)
+    $ErrorActionPreference = 'Stop'
+    try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
+    $order = @(); if ($cachedUrl) { $order += $cachedUrl }
+    foreach ($u in $urls) { if ($order -notcontains $u) { $order += $u } }
+    foreach ($u in $order) {
+        $h = @{ 'User-Agent' = 'Nexus-Updater' }
+        if ($token) { $h['Authorization'] = "token $token" }
+        if ($etag -and $u -eq $cachedUrl) { $h['If-None-Match'] = $etag }
+        try {
+            $r = Invoke-WebRequest -UseBasicParsing -Uri $u -Headers $h -TimeoutSec 15
+            $txt = [string]$r.Content
+            if ($txt -match '_addon\.version\s*=\s*[''"]([^''"]+)[''"]') {
+                $e = $null; try { $e = (@($r.Headers['ETag']) -join '') } catch { }
+                return [pscustomobject]@{ Status = 'fetched'; Url = $u; ETag = $e; Version = $Matches[1] }
+            }
+        } catch {
+            # Windows PowerShell and PowerShell 7 both throw on 304 Not Modified: that means unchanged
+            $code = 0
+            try { $code = [int]$_.Exception.Response.StatusCode } catch { }
+            if ($code -eq 304) { return [pscustomobject]@{ Status = 'unchanged'; Url = $u; ETag = $etag; Version = $null } }
+        }
+    }
+    return [pscustomobject]@{ Status = 'error'; Url = $null; ETag = $null; Version = $null }
+}
+
+function Invoke-QuickChecks {
+    # checks all the given addons at the same time; returns @{ name = result } and updates the memory
+    param($entries)
+    $out = @{}
+    if ($entries.Count -eq 0) { return $out }
+    $pool = [runspacefactory]::CreateRunspacePool(1, [Math]::Min(8, $entries.Count))
+    $pool.Open()
+    $jobs = @()
+    try {
+        foreach ($a in $entries) {
+            $c = $script:remoteCache[$a.name]
+            $cUrl = if ($c) { [string]$c.url } else { '' }
+            $cTag = if ($c -and $c.version) { [string]$c.etag } else { '' }
+            $ps = [powershell]::Create()
+            $ps.RunspacePool = $pool
+            [void]$ps.AddScript($quickCheckScript.ToString()).AddArgument((Get-MainUrls $a)).AddArgument($cUrl).AddArgument($cTag).AddArgument([string]$env:GITHUB_TOKEN)
+            $jobs += [pscustomobject]@{ Name = $a.name; PS = $ps; Handle = $ps.BeginInvoke() }
+        }
+        foreach ($j in $jobs) {
+            $res = $null
+            try { $r = @($j.PS.EndInvoke($j.Handle)); if ($r.Count -gt 0) { $res = $r[$r.Count - 1] } } catch { }
+            $j.PS.Dispose()
+            $out[$j.Name] = $res
+            if ($res -and $res.Status -eq 'fetched') {
+                $script:remoteCache[$j.Name] = [pscustomobject]@{ url = $res.Url; etag = $res.ETag; version = $res.Version }
+            }
+        }
+    } finally { $pool.Close(); $pool.Dispose() }
+    return $out
+}
+
+function Get-QuickVersion {
+    # the version GitHub has for this addon according to the quick check, or $null (then download to check)
+    param($a, $quick)
+    if (-not $quick) { return $null }
+    $q = $quick[$a.name]
+    if (-not $q) { return $null }
+    if ($q.Status -eq 'fetched') { return $q.Version }
+    if ($q.Status -eq 'unchanged' -and $script:remoteCache[$a.name]) { return [string]$script:remoteCache[$a.name].version }
+    return $null
+}
+
 # ---- install / update the given addons ---------------------------------------------------------
 function Invoke-Install {
     param($entries, [bool]$updateOnly)
@@ -478,10 +576,32 @@ function Invoke-Install {
     New-Item -ItemType Directory -Force -Path $tmp | Out-Null
     $plan = @(); $rows = @(); $done = @()
     try {
-        # 1. fetch each new copy and compare versions
+        # 0. quick check (GitHub only): read just the main .lua of each installed addon, all at once
+        $quick = $null
+        if (-not $ZipFolder -and -not $FullCheck) {
+            $toCheck = @($entries | Where-Object { (Test-Available $_) -and (Get-AddonVersion (Join-Path $addonsDir $_.folder) $_.folder) })
+            if ($toCheck.Count -gt 0) {
+                $sw = [Diagnostics.Stopwatch]::StartNew()
+                $quick = Invoke-QuickChecks $toCheck
+                $nU = @($quick.Values | Where-Object { $_ -and $_.Status -eq 'unchanged' }).Count
+                $nF = @($quick.Values | Where-Object { $_ -and $_.Status -eq 'fetched' }).Count
+                $nE = $toCheck.Count - $nU - $nF
+                $msg = "Quick check: $($toCheck.Count) addon(s) in {0:N1} s ($nU unchanged since last time, $nF read" -f $sw.Elapsed.TotalSeconds
+                if ($nE -gt 0) { $msg += ", $nE couldn't be read and will be downloaded to check" }
+                Write-Host ($msg + ')') -ForegroundColor DarkGray
+                Save-Cache
+            }
+        }
+
+        # 1. fetch each new copy (only when it may be newer) and compare versions
         foreach ($a in $entries) {
             $installed = Join-Path $addonsDir $a.folder
             $oldv = Get-AddonVersion $installed $a.folder
+            $qv = Get-QuickVersion $a $quick
+            if ($qv -and $oldv -and (Compare-Version $qv $oldv) -le 0) {
+                $rows += [pscustomobject]@{ Addon = $a.name; Installed = $oldv; Latest = $qv; Status = 'up to date' }
+                continue
+            }
             if (-not (Test-Available $a)) {
                 $rows += [pscustomobject]@{ Addon = $a.name; Installed = $oldv; Latest = '-'; Status = $(if ($ZipFolder) { 'no zip in that folder' } else { 'no repo yet' }) }
                 continue

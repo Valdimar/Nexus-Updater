@@ -4,7 +4,7 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.5, not run yet** (written without a PowerShell to test it on). Nothing changes until you've
+**Status: version 0.6, not run yet** (written without a PowerShell to test it on). Nothing changes until you've
 seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
@@ -31,6 +31,22 @@ LimbusLedger, BirdBrain, Job-HUD, GalliMeter), **Nexus is always installed** and
 Addons already in your Windower folder are marked in the list, so you can put them on your list too.
 After an install, in game: `//lua load <folder>` for new ones and `//nx reload all` for updated ones.
 
+## Checking is quick
+
+**Update my addons** doesn't download every addon to see whether it changed. It first reads only each installed
+addon's main `.lua` from `raw.githubusercontent.com` (a few KB), for all addons at the same time, and compares its
+`_addon.version` with yours. Only addons with a newer version are downloaded in full.
+
+It also remembers each file's fingerprint (its ETag) in `my-addons.json`. Next run, GitHub answers "not modified"
+for a file that hasn't changed, so nothing is read at all. A line like
+`Quick check: 10 addon(s) in 0.6 s (9 unchanged since last time, 1 read)` shows what happened.
+
+- If a main file can't be read, that addon falls back to the full download, as before.
+- GitHub's raw files can lag a push by up to 5 minutes. To check right after pushing, use `-FullCheck`, which
+  downloads every addon as 0.5 did.
+- `main` in `addons.json` names the main file when it isn't `<folder>.lua` (raw links are case-sensitive:
+  Attainment's is `attainment.lua`).
+
 ## Updating the updater
 
 At start it reads the version line in `Nexus-Updater.ps1` on GitHub (Valdimar/Nexus-Updater) and prints one line:
@@ -54,7 +70,7 @@ Edit `addons.json`:
   `my-addons.json`, is used first).
 - `branch`: the branch to read (default `main`).
 - each addon: `name`, `folder` (under `addons\`), `repo` (`owner/name`), `path` (the addon's folder inside the
-  repo; blank if the repo root is the addon), `enabled` (false = no repo yet, shown greyed and not installable),
+  repo; blank if the repo root is the addon), `main` (optional: the main `.lua` when it isn't `<folder>.lua`), `enabled` (false = no repo yet, shown greyed and not installable),
   `description` (the line in the list) and `conflicts` (addons that do the same job; it warns, it doesn't block).
   Switch `enabled` on as you create each repo.
 
@@ -64,7 +80,7 @@ Edit `addons.json`:
 counts as available when a zip for it is there), `-Windower "C:\Path\Windower4"`, `-List` (just list),
 `-Update` (update your list, no menu), `-Add Nexus,GearGrid` (add and install, no menu), `-DryRun`, `-Yes`
 (skip the y/N question), `-Config <file>`, `-SelfUpdate` (update the updater, then stop), `-NoSelfCheck` (skip the
-check at start). Example: `Nexus-Updater.bat -DryRun`.
+check at start), `-FullCheck` (download every addon to check, no quick check). Example: `Nexus-Updater.bat -DryRun`.
 
 ## What it does and doesn't do
 
@@ -88,12 +104,15 @@ the same logic.
 
 ## Version history
 
+- **0.6** - Quick check: reads only each addon's main `.lua` (all at once, with the ETag remembered in
+  `my-addons.json` so unchanged files aren't read again) and downloads only addons that have a newer version.
+  `-FullCheck` for the old way. `addons.json`: every addon's `path` is blank (all ten repos have their files at the
+  root now) and Attainment has `"main": "attainment.lua"`.
 - **0.5** - The updater has its own repo, Valdimar/Nexus-Updater (files at the repo root; it used to sit in the
   Nexus repo's `Nexus-Updater/` folder). It checks that repo for a newer updater at start, and menu choice **U** /
   `-SelfUpdate` downloads and installs it (backup in `updater-backups\`, your settings kept, restarts itself).
   New options `-SelfUpdate`, `-NoSelfCheck`; `updater` in `addons.json`. `Nexus-Updater.bat` runs everything inside
   one `( )` block so it can be replaced while it runs.
-
 - **0.4.7** - Ailment's and GearLens's repos (Valdimar/Ailment, Valdimar/GearLens) are switched on in `addons.json`: every addon in the list now has a repo.
 - **0.4.6** - GearGrid's repo (Valdimar/GearGrid) is switched on in `addons.json`.
 - **0.4.5** - LimbusLedger's repo (Valdimar/LimbusLedger) is switched on in `addons.json`.
