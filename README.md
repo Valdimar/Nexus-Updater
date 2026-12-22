@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.8.1.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
-0.7.1-0.8.1 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.8.2.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+0.7.1-0.8.2 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -38,8 +38,8 @@ protected your PC": More info, Run anyway), since it isn't signed. Its source is
 
 **First run:** a folder window opens: pick your **Windower4 folder** (the one that contains `addons`; picking the
 `addons` folder itself works too). It's remembered in `my-addons.json`, and every addon is installed **inside it**:
-`<Windower4>\addons\<addon folder>` (the script prints that path each time). Then it lists the ten addons (Nexus, Ailment, Attainment, GearLens, GearGrid, PREMAforge,
-LimbusLedger, BirdBrain, Job-HUD, GalliMeter), **Nexus is always installed** and can't be taken off your list. It lists every addon with a line on what it does. Type the ones you want (`1,3,5-7`, a name, or
+`<Windower4>\addons\<addon folder>` (the script prints that path each time). Then it lists the eleven addons (Nexus, Ailment, Attainment, GearLens, GearGrid, PREMAforge,
+LimbusLedger, BirdBrain, Job-HUD, GalliMeter, TimersRedux), **Nexus is always installed** and can't be taken off your list. It lists every addon with a line on what it does. Type the ones you want (`1,3,5-7`, a name, or
 `a` for everything available; Enter for none). It shows a plan (install / update / up to date), asks
 `Do it now? (y/N)`, then installs only those. Your choice is saved in `my-addons.json` next to the script.
 
@@ -139,6 +139,8 @@ these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRu
 
 ## Version history
 
+- **0.8.2** - TimersRedux (Valdimar/TimersRedux) is in the list: recast bars, buff durations and custom timers, a Lua
+  version of Windower's Timers plugin (turn the plugin off when you use it).
 - **0.8.1** - In the window, Nexus's tick box is drawn greyed (ticked and disabled), since it's always installed.
 - **0.8** - You choose where addon backups go, or switch them off: the window's Backups row (folder window, Save
   backups tick box, use default), menu choice 5 in the .bat, or `-Backups <folder>|off|on|default`. The y/N

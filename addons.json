@@ -98,6 +98,15 @@
       "enabled": true,
       "description": "Sortie run tracker: gallimaufry gained, the eight sectors, boss fights with damage shares, drops and kill splits, with optional Discord posts.",
       "conflicts": []
+    },
+    {
+      "name": "TimersRedux",
+      "folder": "TimersRedux",
+      "repo": "Valdimar/TimersRedux",
+      "path": "",
+      "enabled": true,
+      "description": "Recast bars, the durations of the buffs you cast and custom timers, in game-style windows. A Lua version of Windower's Timers plugin: turn the plugin off when you use it.",
+      "conflicts": []
     }
   ]
 }
