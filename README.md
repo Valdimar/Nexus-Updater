@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.8.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
-0.7.1 and 0.8 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.8.1.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+0.7.1-0.8.1 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -18,7 +18,7 @@ version. Both do the same things. From then on it can update itself (see below).
 One list, one check box per addon, with what's installed, what's on GitHub and a line on what it does:
 
 - **Ticked = yours.** Tick an addon to install it, untick it to stop managing it (its files stay in your addons
-  folder; nothing is ever deleted). **Nexus is always ticked**: the other addons use it, so it can't be unticked.
+  folder; nothing is ever deleted). **Nexus is always ticked**, with a greyed tick box: the other addons use it, so it can't be unticked.
 - **Install / update** shows what it's about to do (install, update, stop managing), asks OK, then does it:
   backups first, your `data` folders never touched, as with the .bat. What the script prints shows in the box below.
 - **Check again** asks GitHub again. **Tick all** ticks everything that has a repo.
@@ -139,6 +139,7 @@ these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRu
 
 ## Version history
 
+- **0.8.1** - In the window, Nexus's tick box is drawn greyed (ticked and disabled), since it's always installed.
 - **0.8** - You choose where addon backups go, or switch them off: the window's Backups row (folder window, Save
   backups tick box, use default), menu choice 5 in the .bat, or `-Backups <folder>|off|on|default`. The y/N
   question and the end of every update say where the backups went, or that they're off.

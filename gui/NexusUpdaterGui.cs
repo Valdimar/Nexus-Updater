@@ -22,13 +22,14 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
+using System.Windows.Forms.VisualStyles;
 
 [assembly: AssemblyTitle("Nexus-Updater")]
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.8.0.0")]
-[assembly: AssemblyFileVersion("0.8.0.0")]
+[assembly: AssemblyVersion("0.8.1.0")]
+[assembly: AssemblyFileVersion("0.8.1.0")]
 
 namespace NexusUpdater
 {
@@ -210,6 +211,12 @@ namespace NexusUpdater
             list.MultiSelect = false;
             list.HeaderStyle = ColumnHeaderStyle.Nonclickable;
             list.ShowItemToolTips = true;
+            // the first column is drawn here, so Nexus's tick box can be the greyed "always on" kind;
+            // the other columns and the header are drawn as usual
+            list.OwnerDraw = true;
+            list.DrawColumnHeader += (s, e) => { e.DrawDefault = true; };
+            list.DrawItem += (s, e) => { };
+            list.DrawSubItem += OnDrawSubItem;
             list.Columns.Add("Addon", 120);
             list.Columns.Add("Installed", 70);
             list.Columns.Add("Latest", 70);
@@ -495,6 +502,29 @@ namespace NexusUpdater
             if (a.HasUpdate) return Orange;
             if (a.Installed != null && a.Latest != null) return Green;
             return Grey;
+        }
+
+        void OnDrawSubItem(object sender, DrawListViewSubItemEventArgs e)
+        {
+            if (e.ColumnIndex != 0) { e.DrawDefault = true; return; }
+            var a = e.Item.Tag as AddonInfo;
+            bool required = a != null && a.Required;
+            bool selected = e.Item.Selected && list.Focused;
+            using (var b = new SolidBrush(selected ? SystemColors.Highlight : list.BackColor))
+                e.Graphics.FillRectangle(b, e.Bounds);
+
+            CheckBoxState st;
+            if (required) st = CheckBoxState.CheckedDisabled;           // always installed: greyed, always ticked
+            else if (!list.Enabled) st = e.Item.Checked ? CheckBoxState.CheckedDisabled : CheckBoxState.UncheckedDisabled;
+            else st = e.Item.Checked ? CheckBoxState.CheckedNormal : CheckBoxState.UncheckedNormal;
+            Size glyph = CheckBoxRenderer.GetGlyphSize(e.Graphics, st);
+            var at = new Point(e.Bounds.Left + 3, e.Bounds.Top + (e.Bounds.Height - glyph.Height) / 2);
+            CheckBoxRenderer.DrawCheckBox(e.Graphics, at, st);
+
+            var textBox = new Rectangle(at.X + glyph.Width + 4, e.Bounds.Top, Math.Max(0, e.Bounds.Right - at.X - glyph.Width - 4), e.Bounds.Height);
+            Color fore = selected ? SystemColors.HighlightText : (list.Enabled ? e.Item.ForeColor : Grey);
+            TextRenderer.DrawText(e.Graphics, e.Item.Text, e.Item.Font ?? list.Font, textBox, fore,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
         }
 
         void OnItemCheck(object sender, ItemCheckEventArgs e)
