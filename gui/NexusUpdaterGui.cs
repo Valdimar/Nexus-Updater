@@ -28,8 +28,8 @@ using System.Windows.Forms.VisualStyles;
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.8.5.0")]
-[assembly: AssemblyFileVersion("0.8.5.0")]
+[assembly: AssemblyVersion("0.8.6.0")]
+[assembly: AssemblyFileVersion("0.8.6.0")]
 
 namespace NexusUpdater
 {
@@ -233,10 +233,10 @@ namespace NexusUpdater
             root.Controls.Add(list, 0, 3);
 
             // buttons
-            // Tick All | Untick All | Check Again   Install / Update
-            var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 7, RowCount = 1, Margin = new Padding(0, 6, 0, 6) };
+            // Tick All | Untick All | Check Again | Install / Update
+            var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 8, RowCount = 1, Margin = new Padding(0, 6, 0, 6) };
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            for (int i = 0; i < 6; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            for (int i = 0; i < 7; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             summary.AutoSize = true; summary.Anchor = AnchorStyles.Left; summary.MaximumSize = new Size(480, 0);
             bar.Controls.Add(summary, 0, 0);
             allBtn.Text = "Tick All"; allBtn.AutoSize = true;
@@ -251,9 +251,9 @@ namespace NexusUpdater
             refreshBtn.Click += delegate { Reload(true); };
             bar.Controls.Add(refreshBtn, 5, 0);
             applyBtn.Text = "Install / Update"; applyBtn.AutoSize = true; applyBtn.Font = new Font(Font, FontStyle.Bold);
-            applyBtn.Margin = new Padding(14, 3, 3, 3);
             applyBtn.Click += delegate { Apply(); };
-            bar.Controls.Add(applyBtn, 6, 0);
+            bar.Controls.Add(Separator(), 6, 0);
+            bar.Controls.Add(applyBtn, 7, 0);
             root.Controls.Add(bar, 0, 4);
 
             // what the script prints
