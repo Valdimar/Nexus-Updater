@@ -4,14 +4,13 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.8.7.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
-0.7.1-0.8.7 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.8.8.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+0.7.1-0.8.8 haven't been run on Windows yet. Nothing changes until you've seen the plan and said OK, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
 Get it from https://github.com/Valdimar/Nexus-Updater (Code > Download ZIP), unzip it anywhere (the folder name
-doesn't matter), and double-click **`Nexus-Updater.exe`** for the window, or `Nexus-Updater.bat` for the text
-version. Both do the same things. From then on it can update itself (see below).
+doesn't matter), and double-click **`Nexus-Updater.exe`**. From then on it can update itself (see below).
 
 ## The window (Nexus-Updater.exe)
 
@@ -21,7 +20,7 @@ the window is narrower than the text, scroll the list sideways, or hover over a 
 - **Ticked = yours.** Tick an addon to install it, untick it to stop managing it (its files stay in your addons
   folder; nothing is ever deleted). **Nexus is always ticked**, with a greyed tick box: the other addons use it, so it can't be unticked.
 - **Install / Update** shows what it's about to do (install, update, stop managing), asks OK, then does it:
-  backups first, your `data` folders never touched, as with the .bat. What the script prints shows in the box below.
+  backups first, your `data` folders never touched. What the script prints shows in the box below.
 - **Tick All** ticks everything that has a repo, **Untick All** unticks everything but Nexus (nothing changes
   until you press Install / Update), and **Check Again** asks GitHub again.
 - **Change...** picks your Windower4 folder. On the first run it asks by itself.
@@ -38,25 +37,20 @@ which Windows 10 and 11 already have. Windows may warn about an unknown program 
 protected your PC": More info, Run anyway), since it isn't signed. Its source is `gui/NexusUpdaterGui.cs`;
 `gui/build.bat` rebuilds it with the C# compiler that comes with Windows.
 
-**First run:** a folder window opens: pick your **Windower4 folder** (the one that contains `addons`; picking the
-`addons` folder itself works too). It's remembered in `my-addons.json`, and every addon is installed **inside it**:
-`<Windower4>\addons\<addon folder>` (the script prints that path each time). Then it lists the twelve addons (Nexus, Ailment, Attainment, GearLens, GearGrid, PREMAforge,
-LimbusLedger, BirdBrain, Job-HUD, GalliMeter, TimersRedux, WardrobeSort), **Nexus is always installed** and can't be taken off your list. It lists every addon with a line on what it does. Type the ones you want (`1,3,5-7`, a name, or
-`a` for everything available; Enter for none). It shows a plan (install / update / up to date), asks
-`Do it now? (y/N)`, then installs only those. Your choice is saved in `my-addons.json` next to the script.
+**First run:** it asks for your **Windower4 folder** (the one that contains `addons`; picking the `addons` folder
+itself works too). It's remembered in `my-addons.json`, and every addon is installed **inside it**:
+`<Windower4>\addons\<addon folder>`. The list has twelve addons (Nexus, Ailment, Attainment, GearLens, GearGrid,
+PREMAforge, LimbusLedger, BirdBrain, Job-HUD, GalliMeter, TimersRedux, WardrobeSort); tick the ones you want and
+press Install / Update. Your choice is saved in `my-addons.json` next to the script.
 
-**Every later run** asks what you want:
-
-1. **Update my addons**: checks the ones on your list and offers the newer ones.
-2. **Add more addons**: the same list, with what's already yours marked.
-3. **Stop managing an addon**: takes it off your list (no files are deleted).
-4. **Change my Windower folder**: pick the folder again.
-5. **Backups**: type a folder, `off`, `on` or `default`, or press Enter to pick a folder in a window.
-6. **U**: update Nexus-Updater itself (see below).
-7. **Q**: quit.
-
-Addons already in your Windower folder are marked in the list, so you can put them on your list too.
 After an install, in game: `//lua load <folder>` for new ones and `//nx reload all` for updated ones.
+
+## Without the window
+
+The window is the way to use it; there's no `.bat` any more (0.8.8). The script still has its text menu (update,
+add, stop managing, Windower folder, backups, U to update the updater) and the options below, for anyone who
+wants them: in PowerShell, from the updater's folder,
+`powershell -ExecutionPolicy Bypass -File .\Nexus-Updater.ps1` (add options after it, e.g. `-DryRun`).
 
 ## Checking is quick
 
@@ -74,8 +68,8 @@ A push shows up within about a minute (GitHub's API caches for 60 s). If the API
 reached, say), that addon is checked through its raw file instead, which can lag a push by up to 5 minutes; the
 quick-check line says when that happened.
 
-The updater's own `Nexus-Updater.ps1` is checked in the same batch, so right above the list of addons you see
-`Nexus-Updater v0.6.3 (latest)`, or in yellow `NEW VERSION v... available: choose U in the menu to update it`.
+The updater's own `Nexus-Updater.ps1` is checked in the same batch, so the window's top line shows
+the updater's own version: (latest), or a newer one waiting on GitHub (orange in the window).
 
 - If a main file can't be read, that addon falls back to the full download, as before.
 - To check the very moment after a push, use `-FullCheck`, which downloads every addon as 0.5 did.
@@ -84,19 +78,18 @@ The updater's own `Nexus-Updater.ps1` is checked in the same batch, so right abo
 
 ## Updating the updater
 
-At start it reads the version line in `Nexus-Updater.ps1` on GitHub (Valdimar/Nexus-Updater) and prints one line:
-up to date, or **NEW VERSION available** (then the U line in the menu is yellow too). It only reads; nothing changes.
+Each check reads the version line in `Nexus-Updater.ps1` on GitHub (Valdimar/Nexus-Updater): the window's top line
+says (latest), or turns orange when there's a newer one. It only reads; nothing changes.
 It's checked through GitHub's API like the addons, so a new push shows within about a minute (up to 5 if the
 API didn't answer).
 
-Choose **U** (or run `Nexus-Updater.bat -SelfUpdate`) to get the latest files. It downloads the repo's zip (not
-cached, so always current), reads the version in it, shows both versions and asks `(y/N)`, then copies the files that
-changed next to the script and restarts the new version in the same window. The files it replaces are saved first in `updater-backups\v<old version>-<time>\`.
+Press **Update Nexus-Updater** (`-SelfUpdate` without the window) to get the latest files. It downloads the repo's
+zip (not cached, so always current), reads the version in it, copies the files that changed next to the script and
+restarts the window. Files the updater no longer ships (the old `Nexus-Updater.bat`) are removed. The files it replaces are saved first in `updater-backups\v<old version>-<time>\`.
 
 - **Kept:** `my-addons.json` (your list and Windower folder) is never touched. In `addons.json` your own
   `windower` and `branch` are put back into the new copy; the addon list itself comes from GitHub (that's how new
   addons and repos reach you).
-- U when already up to date asks whether to put GitHub's files back anyway (handy if a file got damaged).
 - No check with `-ZipFolder` or `-NoSelfCheck`; `-DryRun` shows the versions but changes nothing.
 - Where it looks is `updater` in `addons.json` (`repo`, `branch`, `path`; `path` blank = files at the repo root).
 
@@ -120,7 +113,7 @@ counts as available when a zip for it is there), `-Windower "C:\Path\Windower4"`
 not at all; remembered), `-SelfUpdate` (update the updater, then stop), `-NoSelfCheck` (skip the
 check at start), `-FullCheck` (download every addon to check, no quick check). For the window: `-Status` (prints
 one `NXU-STATUS <json>` line with every addon and version, asks nothing) and `-Set A,B` (your list becomes exactly
-these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRun`.
+these plus Nexus, each installed or updated).
 
 ## What it does and doesn't do
 
@@ -141,6 +134,9 @@ these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRu
 
 ## Version history
 
+- **0.8.8** - No more `Nexus-Updater.bat`: the window (Nexus-Updater.exe) is how it's run. Update Nexus-Updater
+  removes an old copy's `.bat` (it goes into the backup with the other replaced files). The script and its options
+  are unchanged, for PowerShell.
 - **0.8.7** - Every addon's "What it does" is shortened to fit the window's two lines (no sideways scrolling at the
   normal size). The window splits each description into its two lines itself, the version and status columns are a
   little narrower, and the description column leaves room for the vertical scroll bar.

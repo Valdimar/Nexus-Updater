@@ -6,7 +6,7 @@
 //   -Set A,B,...       -> "Install / Update": your list becomes the ticked addons; each is installed or updated
 //   -SelfUpdate        -> "Update Nexus-Updater": new files from GitHub (this .exe included), then a restart
 //   -Backups X         -> the Backups row: a folder, off, on or default
-// So the checks, backups and rules are the same ones the .bat uses.
+// So the checks, backups and rules all live in the script.
 //
 // Written for the C# 5 compiler that comes with Windows (.NET Framework 4.x), so build.bat needs nothing
 // installed. Copyright (c) 2026, Valdimar @ Phoenix.
@@ -28,8 +28,8 @@ using System.Windows.Forms.VisualStyles;
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.8.7.0")]
-[assembly: AssemblyFileVersion("0.8.7.0")]
+[assembly: AssemblyVersion("0.8.8.0")]
+[assembly: AssemblyFileVersion("0.8.8.0")]
 
 namespace NexusUpdater
 {

@@ -1,6 +1,7 @@
 <#
  Nexus-Updater.ps1 - installs and updates Windower addons from GitHub repos (or from a folder of zips).
- Runs OUTSIDE the game (double-click Nexus-Updater.bat). The game never makes a network request.
+ Runs OUTSIDE the game: double-click Nexus-Updater.exe, the window that runs this script (or run this script in
+ PowerShell for the text menu). The game never makes a network request.
 
  First run: it lists the addons with a line on what each does, you pick the ones you want, and it installs
  just those. The list is saved next to the script (my-addons.json). Every later run asks:
@@ -56,7 +57,7 @@ param(
 
 # This updater's own version. The self-update compares it with the same line in the copy on GitHub,
 # piece by piece like addon versions (0.10 > 0.9). Bump it with every release of the updater.
-$UpdaterVersion = '0.8.7'
+$UpdaterVersion = '0.8.8'
 
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
@@ -425,11 +426,17 @@ function Invoke-SelfUpdate {
             if ((Test-Path $target) -and $null -ne $text -and (Get-Content -Raw -Path $target) -eq $text) { continue }
             $changes += [pscustomobject]@{ Rel = $rel; Src = $f.FullName; Target = $target; Text = $text }
         }
-        if ($changes.Count -eq 0) { Write-Host 'Your files already match GitHub.' -ForegroundColor Green; return $false }
+        # files the updater no longer ships (the .bat, gone since 0.8.8: the window is the way to run it)
+        $gone = @()
+        foreach ($rel in @('Nexus-Updater.bat')) {
+            $t = Join-Path $here $rel
+            if ((Test-Path $t) -and -not (Test-Path (Join-Path $rootFull $rel))) { $gone += [pscustomobject]@{ Rel = $rel; Target = $t } }
+        }
+        if ($changes.Count -eq 0 -and $gone.Count -eq 0) { Write-Host 'Your files already match GitHub.' -ForegroundColor Green; return $false }
 
         # back up what gets replaced
         $bk = Join-Path $here ('updater-backups\v{0}-{1}' -f $UpdaterVersion, (Get-Date -Format 'yyyyMMdd-HHmmss'))
-        foreach ($c in $changes) {
+        foreach ($c in @($changes) + @($gone)) {
             if (Test-Path $c.Target) {
                 $b = Join-Path $bk $c.Rel
                 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $b) | Out-Null
@@ -450,6 +457,10 @@ function Invoke-SelfUpdate {
                 } else { Copy-Item -Path $c.Src -Destination $c.Target -Force }
             }
             Write-Host "  updated $($c.Rel)" -ForegroundColor Green
+        }
+        foreach ($g in $gone) {
+            Remove-Item -Force -Path $g.Target -ErrorAction SilentlyContinue
+            Write-Host "  removed $($g.Rel) (no longer used; a copy is in the backup)" -ForegroundColor Green
         }
         if (Test-Path $bk) { Write-Host "Old files: $bk" }
         Write-Host "Nexus-Updater is now v$remote." -ForegroundColor Green
@@ -896,7 +907,7 @@ if ($DryRun) { Write-Host 'DRY RUN: nothing will be changed.' -ForegroundColor Y
 
 # the updater itself: -SelfUpdate does only that; otherwise a quick check (not with zips, or -NoSelfCheck)
 if ($SelfUpdate) {
-    if (Invoke-SelfUpdate) { Write-Host 'Run Nexus-Updater.bat again to use it.' }
+    if (Invoke-SelfUpdate) { Write-Host 'Start Nexus-Updater again to use it.' }
     return
 }
 # (after $first: the check saves my-addons.json, which would make a first run look like a later one)
