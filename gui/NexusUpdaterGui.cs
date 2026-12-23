@@ -3,7 +3,7 @@
 // Every addon is a check box; Nexus is always ticked. The window never touches your addons itself: it runs
 // Nexus-Updater.ps1 (hidden) and shows what it prints.
 //   -Status            -> the list: installed and latest version of every addon, your list, the updater's version
-//   -Set A,B,...       -> "Install / update": your list becomes the ticked addons; each is installed or updated
+//   -Set A,B,...       -> "Install / Update": your list becomes the ticked addons; each is installed or updated
 //   -SelfUpdate        -> "Update Nexus-Updater": new files from GitHub (this .exe included), then a restart
 //   -Backups X         -> the Backups row: a folder, off, on or default
 // So the checks, backups and rules are the same ones the .bat uses.
@@ -28,8 +28,8 @@ using System.Windows.Forms.VisualStyles;
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.8.4.0")]
-[assembly: AssemblyFileVersion("0.8.4.0")]
+[assembly: AssemblyVersion("0.8.5.0")]
+[assembly: AssemblyFileVersion("0.8.5.0")]
 
 namespace NexusUpdater
 {
@@ -129,6 +129,7 @@ namespace NexusUpdater
         readonly ListView list = new ListView();
         readonly Label summary = new Label();
         readonly Button allBtn = new Button();
+        readonly Button noneBtn = new Button();
         readonly Button refreshBtn = new Button();
         readonly Button applyBtn = new Button();
         readonly TextBox log = new TextBox();
@@ -232,22 +233,27 @@ namespace NexusUpdater
             root.Controls.Add(list, 0, 3);
 
             // buttons
-            var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 4, RowCount = 1, Margin = new Padding(0, 6, 0, 6) };
+            // Tick All | Untick All | Check Again   Install / Update
+            var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 7, RowCount = 1, Margin = new Padding(0, 6, 0, 6) };
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            summary.AutoSize = true; summary.Anchor = AnchorStyles.Left; summary.MaximumSize = new Size(520, 0);
+            for (int i = 0; i < 6; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            summary.AutoSize = true; summary.Anchor = AnchorStyles.Left; summary.MaximumSize = new Size(480, 0);
             bar.Controls.Add(summary, 0, 0);
-            allBtn.Text = "Tick all"; allBtn.AutoSize = true;
+            allBtn.Text = "Tick All"; allBtn.AutoSize = true;
             allBtn.Click += delegate { TickAll(); };
             bar.Controls.Add(allBtn, 1, 0);
-            refreshBtn.Text = "Check again"; refreshBtn.AutoSize = true;
+            bar.Controls.Add(Separator(), 2, 0);
+            noneBtn.Text = "Untick All"; noneBtn.AutoSize = true;
+            noneBtn.Click += delegate { UntickAll(); };
+            bar.Controls.Add(noneBtn, 3, 0);
+            bar.Controls.Add(Separator(), 4, 0);
+            refreshBtn.Text = "Check Again"; refreshBtn.AutoSize = true;
             refreshBtn.Click += delegate { Reload(true); };
-            bar.Controls.Add(refreshBtn, 2, 0);
-            applyBtn.Text = "Install / update"; applyBtn.AutoSize = true; applyBtn.Font = new Font(Font, FontStyle.Bold);
+            bar.Controls.Add(refreshBtn, 5, 0);
+            applyBtn.Text = "Install / Update"; applyBtn.AutoSize = true; applyBtn.Font = new Font(Font, FontStyle.Bold);
+            applyBtn.Margin = new Padding(14, 3, 3, 3);
             applyBtn.Click += delegate { Apply(); };
-            bar.Controls.Add(applyBtn, 3, 0);
+            bar.Controls.Add(applyBtn, 6, 0);
             root.Controls.Add(bar, 0, 4);
 
             // what the script prints
@@ -263,6 +269,13 @@ namespace NexusUpdater
 
             AcceptButton = applyBtn;
             Shown += delegate { Start(); };
+        }
+
+        // a thin vertical line between buttons
+        static Label Separator()
+        {
+            return new Label { AutoSize = false, Width = 2, Height = 22, BorderStyle = BorderStyle.Fixed3D,
+                Anchor = AnchorStyles.None, Margin = new Padding(6, 3, 6, 3) };
         }
 
         static TableLayoutPanel Row()
@@ -337,7 +350,7 @@ namespace NexusUpdater
             busy = on;
             list.Enabled = !on;
             backupCheck.Enabled = backupBtn.Enabled = backupDefaultLink.Enabled = !on && windower != null;
-            changeBtn.Enabled = selfBtn.Enabled = allBtn.Enabled = refreshBtn.Enabled = applyBtn.Enabled = !on;
+            changeBtn.Enabled = selfBtn.Enabled = allBtn.Enabled = noneBtn.Enabled = refreshBtn.Enabled = applyBtn.Enabled = !on;
             UseWaitCursor = on;
             if (on) { summary.ForeColor = Grey; summary.Text = what; }
         }
@@ -612,6 +625,16 @@ namespace NexusUpdater
             UpdateSummary();
         }
 
+        void UntickAll()
+        {
+            // everything but Nexus (required addons stay ticked); nothing changes until Install / Update
+            foreach (ListViewItem it in list.Items)
+            {
+                var a = it.Tag as AddonInfo;
+                if (a != null && !a.Required) it.Checked = false;
+            }
+        }
+
         void TickAll()
         {
             foreach (ListViewItem it in list.Items)
@@ -621,7 +644,7 @@ namespace NexusUpdater
             }
         }
 
-        // what "Install / update" will do with the boxes as they are
+        // what "Install / Update" will do with the boxes as they are
         void Plan(out List<string> install, out List<string> update, out List<string> adopt, out List<string> drop, out List<string> ticked)
         {
             install = new List<string>(); update = new List<string>(); adopt = new List<string>();
