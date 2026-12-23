@@ -96,7 +96,7 @@
       "repo": "Valdimar/GalliMeter",
       "path": "",
       "enabled": true,
-      "description": "Sortie tracker: gallimaufry, sectors, boss damage, drops and kill splits, with Discord posts.",
+      "description": "Sortie tracker: gallimaufry earned, the eight sectors, boss damage shares, drops and kill splits.",
       "conflicts": []
     },
     {

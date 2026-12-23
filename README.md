@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.8.8.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
-0.7.1-0.8.8 haven't been run on Windows yet. Nothing changes until you've seen the plan and said OK, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.8.9.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+0.7.1-0.8.9 haven't been run on Windows yet. Nothing changes until you've seen the plan and said OK, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -134,6 +134,7 @@ these plus Nexus, each installed or updated).
 
 ## Version history
 
+- **0.8.9** - GalliMeter's line no longer mentions Discord (GalliMeter dropped it).
 - **0.8.8** - No more `Nexus-Updater.bat`: the window (Nexus-Updater.exe) is how it's run. Update Nexus-Updater
   removes an old copy's `.bat` (it goes into the backup with the other replaced files). The script and its options
   are unchanged, for PowerShell.
