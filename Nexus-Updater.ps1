@@ -56,7 +56,7 @@ param(
 
 # This updater's own version. The self-update compares it with the same line in the copy on GitHub,
 # piece by piece like addon versions (0.10 > 0.9). Bump it with every release of the updater.
-$UpdaterVersion = '0.8.3'
+$UpdaterVersion = '0.8.4'
 
 $ErrorActionPreference = 'Stop'
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}

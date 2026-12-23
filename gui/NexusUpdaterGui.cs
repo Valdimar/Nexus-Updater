@@ -28,8 +28,8 @@ using System.Windows.Forms.VisualStyles;
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.8.1.0")]
-[assembly: AssemblyFileVersion("0.8.1.0")]
+[assembly: AssemblyVersion("0.8.4.0")]
+[assembly: AssemblyFileVersion("0.8.4.0")]
 
 namespace NexusUpdater
 {
@@ -145,7 +145,7 @@ namespace NexusUpdater
             Text = "Nexus-Updater";
             Font = new Font("Segoe UI", 9f);
             AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(860, 600);
+            ClientSize = new Size(900, 720);
             MinimumSize = new Size(640, 460);
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
@@ -154,9 +154,9 @@ namespace NexusUpdater
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // folder
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // backups
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // updater
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 62f));   // addons
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 70f));   // addons
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));       // buttons
-            root.RowStyles.Add(new RowStyle(SizeType.Percent, 38f));   // log
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 30f));   // log
             Controls.Add(root);
 
             // Windower folder
@@ -217,6 +217,10 @@ namespace NexusUpdater
             list.DrawColumnHeader += (s, e) => { e.DrawDefault = true; };
             list.DrawItem += (s, e) => { };
             list.DrawSubItem += OnDrawSubItem;
+            // two lines per row, so "What it does" can wrap: a ListView takes its row height from the small
+            // image list, so an empty 1-pixel-wide image list sets it
+            int rowH = TextRenderer.MeasureText("Ag", list.Font).Height * 2 + 6;
+            list.SmallImageList = new ImageList { ImageSize = new Size(1, Math.Min(256, rowH)) };
             list.Columns.Add("Addon", 120);
             list.Columns.Add("Installed", 70);
             list.Columns.Add("Latest", 70);
@@ -270,13 +274,41 @@ namespace NexusUpdater
             return t;
         }
 
+        int descWidth = 420; // narrowest width at which every description fits in two lines (set by Fill)
+
         void FitLastColumn()
         {
             if (list.Columns.Count < 5) return;
             int used = 0;
             for (int i = 0; i < 4; i++) used += list.Columns[i].Width;
-            int w = list.ClientSize.Width - used - 4;
-            if (w > 120) list.Columns[4].Width = w;
+            int room = list.ClientSize.Width - used - 4;
+            // wider than the window when the text needs it: the list then shows a horizontal scroll bar
+            list.Columns[4].Width = Math.Max(descWidth, Math.Max(120, room));
+        }
+
+        const TextFormatFlags WrapFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl;
+
+        // the narrowest column width at which every description fits in two lines
+        int MeasureDescWidth()
+        {
+            int line = TextRenderer.MeasureText("Ag", list.Font).Height;
+            int best = 200;
+            foreach (ListViewItem it in list.Items)
+            {
+                if (it.SubItems.Count < 5) continue;
+                string t = it.SubItems[4].Text;
+                if (string.IsNullOrEmpty(t)) continue;
+                int full = TextRenderer.MeasureText(t, list.Font, new Size(int.MaxValue, line), TextFormatFlags.NoPrefix).Width;
+                int lo = Math.Max(60, full / 2), hi = full + 2;
+                while (lo < hi)
+                {
+                    int mid = (lo + hi) / 2;
+                    int h = TextRenderer.MeasureText(t, list.Font, new Size(mid, int.MaxValue), WrapFlags).Height;
+                    if (h <= line * 2) hi = mid; else lo = mid + 1;
+                }
+                best = Math.Max(best, lo);
+            }
+            return Math.Min(best + 12, 1400); // + padding on both sides
         }
 
         // ---- start ---------------------------------------------------------------------------------
@@ -468,10 +500,13 @@ namespace NexusUpdater
                 it.SubItems.Add(a.Latest ?? (a.Available ? "?" : "-"));
                 var st = it.SubItems.Add(StatusText(a));
                 st.ForeColor = StatusColor(a);
-                var desc = it.SubItems.Add((a.Required ? "Always installed. " : "") + a.Description);
+                // a required addon says "Always installed." in its own description (addons.json); add it only when missing
+                string d = a.Description;
+                if (a.Required && d.IndexOf("always installed", StringComparison.OrdinalIgnoreCase) < 0) d = "Always installed. " + d;
+                var desc = it.SubItems.Add(d);
                 desc.ForeColor = Grey;
                 desc.Font = list.Font;
-                it.ToolTipText = a.Name + ": " + (a.Required ? "always installed. " : "") + a.Description;
+                it.ToolTipText = a.Name + ": " + d;
                 if (!a.Available) { it.ForeColor = Grey; it.SubItems[1].ForeColor = Grey; it.SubItems[2].ForeColor = Grey; }
                 if (a.Required) it.Font = new Font(list.Font, FontStyle.Bold);
                 it.Checked = a.Required || a.Mine;
@@ -479,6 +514,7 @@ namespace NexusUpdater
             }
             list.EndUpdate();
             loading = false;
+            descWidth = MeasureDescWidth();
             FitLastColumn();
             UpdateSummary();
         }
@@ -506,6 +542,7 @@ namespace NexusUpdater
 
         void OnDrawSubItem(object sender, DrawListViewSubItemEventArgs e)
         {
+            if (e.ColumnIndex == 4) { DrawDescription(e); return; }
             if (e.ColumnIndex != 0) { e.DrawDefault = true; return; }
             var a = e.Item.Tag as AddonInfo;
             bool required = a != null && a.Required;
@@ -525,6 +562,18 @@ namespace NexusUpdater
             Color fore = selected ? SystemColors.HighlightText : (list.Enabled ? e.Item.ForeColor : Grey);
             TextRenderer.DrawText(e.Graphics, e.Item.Text, e.Item.Font ?? list.Font, textBox, fore,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        }
+
+        // "What it does": wrapped onto the row's two lines (the whole text stays in the hover tooltip too)
+        void DrawDescription(DrawListViewSubItemEventArgs e)
+        {
+            bool selected = e.Item.Selected && list.Focused;
+            using (var b = new SolidBrush(selected ? SystemColors.Highlight : list.BackColor))
+                e.Graphics.FillRectangle(b, e.Bounds);
+            var box = new Rectangle(e.Bounds.Left + 6, e.Bounds.Top + 2, Math.Max(0, e.Bounds.Width - 12), Math.Max(0, e.Bounds.Height - 4));
+            Color fore = selected ? SystemColors.HighlightText : (list.Enabled ? e.SubItem.ForeColor : Grey);
+            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, box, fore,
+                WrapFlags | TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
         }
 
         void OnItemCheck(object sender, ItemCheckEventArgs e)

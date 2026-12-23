@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.8.3.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
-0.7.1-0.8.3 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.8.4.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+0.7.1-0.8.4 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -15,7 +15,8 @@ version. Both do the same things. From then on it can update itself (see below).
 
 ## The window (Nexus-Updater.exe)
 
-One list, one check box per addon, with what's installed, what's on GitHub and a line on what it does:
+One list, one check box per addon, with what's installed, what's on GitHub and what it does (two lines a row; when
+the window is narrower than the text, scroll the list sideways, or hover over a row for the whole description):
 
 - **Ticked = yours.** Tick an addon to install it, untick it to stop managing it (its files stay in your addons
   folder; nothing is ever deleted). **Nexus is always ticked**, with a greyed tick box: the other addons use it, so it can't be unticked.
@@ -139,6 +140,9 @@ these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRu
 
 ## Version history
 
+- **0.8.4** - The window's addon list: two lines a row, so "What it does" wraps, and that column is as wide as the
+  longest description needs, with a horizontal scroll bar when the window is narrower. The window starts taller
+  (900 x 720) and gives the list more of it.
 - **0.8.3** - WardrobeSort (Valdimar/WardrobeSort) is in the list: each job's gear into its own wardrobe, from your
   GearSwap files or the game's job list.
 - **0.8.2** - TimersRedux (Valdimar/TimersRedux) is in the list: recast bars, buff durations and custom timers, a Lua
