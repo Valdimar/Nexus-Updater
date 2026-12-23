@@ -107,6 +107,15 @@
       "enabled": true,
       "description": "Recast bars, the durations of the buffs you cast and custom timers, in game-style windows. A Lua version of Windower's Timers plugin: turn the plugin off when you use it.",
       "conflicts": []
+    },
+    {
+      "name": "WardrobeSort",
+      "folder": "WardrobeSort",
+      "repo": "Valdimar/WardrobeSort",
+      "path": "",
+      "enabled": true,
+      "description": "Gives each of your jobs its own bag: works out each job's gear from your GearSwap files (or the game's job list) and moves every piece into that job's wardrobe, with a plan first.",
+      "conflicts": []
     }
   ]
 }
