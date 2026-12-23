@@ -28,8 +28,8 @@ using System.Windows.Forms.VisualStyles;
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.8.9.0")]
-[assembly: AssemblyFileVersion("0.8.9.0")]
+[assembly: AssemblyVersion("0.9.0.0")]
+[assembly: AssemblyFileVersion("0.9.0.0")]
 
 namespace NexusUpdater
 {

@@ -109,6 +109,15 @@
       "conflicts": []
     },
     {
+      "name": "SkillchainsRedux",
+      "folder": "SkillchainsRedux",
+      "repo": "Valdimar/SkillChainsRedux",
+      "path": "",
+      "enabled": true,
+      "description": "Skillchain window: properties on your target, the chain timer and skills that continue it.",
+      "conflicts": []
+    },
+    {
       "name": "WardrobeSort",
       "folder": "WardrobeSort",
       "repo": "Valdimar/WardrobeSort",

@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.8.9.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
-0.7.1-0.8.9 haven't been run on Windows yet. Nothing changes until you've seen the plan and said OK, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.9.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+0.7.1-0.9 haven't been run on Windows yet. Nothing changes until you've seen the plan and said OK, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -39,8 +39,8 @@ protected your PC": More info, Run anyway), since it isn't signed. Its source is
 
 **First run:** it asks for your **Windower4 folder** (the one that contains `addons`; picking the `addons` folder
 itself works too). It's remembered in `my-addons.json`, and every addon is installed **inside it**:
-`<Windower4>\addons\<addon folder>`. The list has twelve addons (Nexus, Ailment, Attainment, GearLens, GearGrid,
-PREMAforge, LimbusLedger, BirdBrain, Job-HUD, GalliMeter, TimersRedux, WardrobeSort); tick the ones you want and
+`<Windower4>\addons\<addon folder>`. The list has thirteen addons (Nexus, Ailment, Attainment, GearLens, GearGrid,
+PREMAforge, LimbusLedger, BirdBrain, Job-HUD, GalliMeter, TimersRedux, SkillchainsRedux, WardrobeSort); tick the ones you want and
 press Install / Update. Your choice is saved in `my-addons.json` next to the script.
 
 After an install, in game: `//lua load <folder>` for new ones and `//nx reload all` for updated ones.
@@ -134,6 +134,8 @@ these plus Nexus, each installed or updated).
 
 ## Version history
 
+- **0.9** - SkillchainsRedux (Valdimar/SkillChainsRedux) is in the list: the skillchain window, Ivaar's
+  Skillchains redrawn with nui. Installs to `addons\SkillchainsRedux`.
 - **0.8.9** - GalliMeter's line no longer mentions Discord (GalliMeter dropped it).
 - **0.8.8** - No more `Nexus-Updater.bat`: the window (Nexus-Updater.exe) is how it's run. Update Nexus-Updater
   removes an old copy's `.bat` (it goes into the backup with the other replaced files). The script and its options
