@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.8.6.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
-0.7.1-0.8.6 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.8.7.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+0.7.1-0.8.7 haven't been run on Windows yet. Nothing changes until you've seen the plan and typed `y`, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -141,6 +141,9 @@ these plus Nexus, each installed or updated). Example: `Nexus-Updater.bat -DryRu
 
 ## Version history
 
+- **0.8.7** - Every addon's "What it does" is shortened to fit the window's two lines (no sideways scrolling at the
+  normal size). The window splits each description into its two lines itself, the version and status columns are a
+  little narrower, and the description column leaves room for the vertical scroll bar.
 - **0.8.6** - A separator between Check Again and Install / Update too.
 - **0.8.5** - The window's buttons read Tick All | Untick All | Check Again, with separators, then Install / Update
   (each word capitalized). Untick All unticks everything but Nexus.

@@ -28,8 +28,8 @@ using System.Windows.Forms.VisualStyles;
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.8.6.0")]
-[assembly: AssemblyFileVersion("0.8.6.0")]
+[assembly: AssemblyVersion("0.8.7.0")]
+[assembly: AssemblyFileVersion("0.8.7.0")]
 
 namespace NexusUpdater
 {
@@ -222,10 +222,10 @@ namespace NexusUpdater
             // image list, so an empty 1-pixel-wide image list sets it
             int rowH = TextRenderer.MeasureText("Ag", list.Font).Height * 2 + 6;
             list.SmallImageList = new ImageList { ImageSize = new Size(1, Math.Min(256, rowH)) };
-            list.Columns.Add("Addon", 120);
-            list.Columns.Add("Installed", 70);
-            list.Columns.Add("Latest", 70);
-            list.Columns.Add("Status", 150);
+            list.Columns.Add("Addon", 110);
+            list.Columns.Add("Installed", 62);
+            list.Columns.Add("Latest", 56);
+            list.Columns.Add("Status", 125);
             list.Columns.Add("What it does", 420);
             list.ItemCheck += OnItemCheck;
             list.ItemChecked += OnItemChecked;
@@ -294,34 +294,50 @@ namespace NexusUpdater
             if (list.Columns.Count < 5) return;
             int used = 0;
             for (int i = 0; i < 4; i++) used += list.Columns[i].Width;
-            int room = list.ClientSize.Width - used - 4;
+            // leave room for the vertical scroll bar, which the list shows once it has more rows than fit
+            int room = list.ClientSize.Width - used - SystemInformation.VerticalScrollBarWidth - 4;
             // wider than the window when the text needs it: the list then shows a horizontal scroll bar
             list.Columns[4].Width = Math.Max(descWidth, Math.Max(120, room));
         }
 
-        const TextFormatFlags WrapFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl;
+        const TextFormatFlags LineFlags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
+
+        int TextWidth(string t) { return TextRenderer.MeasureText(t, list.Font, new Size(int.MaxValue, int.MaxValue), LineFlags).Width; }
+
+        // splits a description into the row's two lines: as many words as fit on the first, the rest on the second
+        string[] SplitTwo(string t, int width)
+        {
+            string[] words = (t ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            string first = "";
+            int n = 0;
+            while (n < words.Length)
+            {
+                string tryLine = first.Length == 0 ? words[n] : first + " " + words[n];
+                if (first.Length > 0 && TextWidth(tryLine) > width) break;
+                first = tryLine; n++;
+            }
+            return new[] { first, string.Join(" ", words, n, words.Length - n) };
+        }
 
         // the narrowest column width at which every description fits in two lines
         int MeasureDescWidth()
         {
-            int line = TextRenderer.MeasureText("Ag", list.Font).Height;
             int best = 200;
             foreach (ListViewItem it in list.Items)
             {
                 if (it.SubItems.Count < 5) continue;
                 string t = it.SubItems[4].Text;
                 if (string.IsNullOrEmpty(t)) continue;
-                int full = TextRenderer.MeasureText(t, list.Font, new Size(int.MaxValue, line), TextFormatFlags.NoPrefix).Width;
-                int lo = Math.Max(60, full / 2), hi = full + 2;
+                int full = TextWidth(t);
+                int lo = Math.Max(60, full / 2), hi = full;
                 while (lo < hi)
                 {
                     int mid = (lo + hi) / 2;
-                    int h = TextRenderer.MeasureText(t, list.Font, new Size(mid, int.MaxValue), WrapFlags).Height;
-                    if (h <= line * 2) hi = mid; else lo = mid + 1;
+                    if (TextWidth(SplitTwo(t, mid)[1]) <= mid) hi = mid; else lo = mid + 1;
                 }
                 best = Math.Max(best, lo);
             }
-            return Math.Min(best + 12, 1400); // + padding on both sides
+            return Math.Min(best + 14, 1400); // + padding on both sides
         }
 
         // ---- start ---------------------------------------------------------------------------------
@@ -585,8 +601,12 @@ namespace NexusUpdater
                 e.Graphics.FillRectangle(b, e.Bounds);
             var box = new Rectangle(e.Bounds.Left + 6, e.Bounds.Top + 2, Math.Max(0, e.Bounds.Width - 12), Math.Max(0, e.Bounds.Height - 4));
             Color fore = selected ? SystemColors.HighlightText : (list.Enabled ? e.SubItem.ForeColor : Grey);
-            TextRenderer.DrawText(e.Graphics, e.SubItem.Text, list.Font, box, fore,
-                WrapFlags | TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            string[] lines = SplitTwo(e.SubItem.Text, box.Width);
+            int lh = TextRenderer.MeasureText("Ag", list.Font, new Size(int.MaxValue, int.MaxValue), LineFlags).Height;
+            int top = box.Top + Math.Max(0, (box.Height - (lines[1].Length > 0 ? 2 : 1) * lh) / 2);
+            TextRenderer.DrawText(e.Graphics, lines[0], list.Font, new Rectangle(box.Left, top, box.Width, lh), fore, LineFlags | TextFormatFlags.EndEllipsis);
+            if (lines[1].Length > 0)
+                TextRenderer.DrawText(e.Graphics, lines[1], list.Font, new Rectangle(box.Left, top + lh, box.Width, lh), fore, LineFlags | TextFormatFlags.EndEllipsis);
         }
 
         void OnItemCheck(object sender, ItemCheckEventArgs e)

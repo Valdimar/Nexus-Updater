@@ -13,7 +13,7 @@
       "repo": "Valdimar/Nexus",
       "path": "",
       "enabled": true,
-      "description": "The manager for these addons: keeps overlapping windows readable (the lower one on top, so its title shows) and can show, hide, lock, load and reload the others from one panel. Always installed.",
+      "description": "Manages the other addons' windows: draw order, show, hide, lock and reload. Always installed.",
       "conflicts": [],
       "required": true
     },
@@ -23,7 +23,7 @@
       "repo": "Valdimar/Ailment",
       "path": "",
       "enabled": true,
-      "description": "Shows the debuffs on your target with timers, and remembers how long each lasts and which mobs are immune. A redraw of Debuffed.",
+      "description": "Debuffs on your target with timers; learns durations and immune mobs. Redraw of Debuffed.",
       "conflicts": []
     },
     {
@@ -33,7 +33,7 @@
       "path": "",
       "main": "attainment.lua",
       "enabled": true,
-      "description": "Shows your experience, merits, job points, Sparks and other progress in a small game-style window. A redraw of PointWatch.",
+      "description": "EXP, merits, job points, Sparks and more in a small game-style window. Redraw of PointWatch.",
       "conflicts": []
     },
     {
@@ -42,7 +42,7 @@
       "repo": "Valdimar/GearLens",
       "path": "",
       "enabled": true,
-      "description": "Adds up the stats from your gear and buffs (DA, haste, damage taken, fast cast and more) as cards you choose, with a breakdown on hover. Works with GearSwap.",
+      "description": "Totals your gear and buff stats (DA, haste, DT, fast cast...) as cards; hover for a breakdown.",
       "conflicts": []
     },
     {
@@ -51,7 +51,7 @@
       "repo": "Valdimar/GearGrid",
       "path": "",
       "enabled": true,
-      "description": "Shows your equipped gear as a compact grid of item icons in the game's own window style, with a tooltip on hover. A redraw of Equipviewer.",
+      "description": "Your equipped gear as a grid of item icons in game style, with tooltips. Redraw of Equipviewer.",
       "conflicts": []
     },
     {
@@ -60,7 +60,7 @@
       "repo": "Valdimar/PREMAforge",
       "path": "",
       "enabled": true,
-      "description": "Tracks building the ultimate weapons (Prime, Relic, Empyrean, Mythic, Ergon, Aeonic): the step you're on, what it needs and how much you have.",
+      "description": "Tracks Prime, Relic, Empyrean, Mythic, Ergon and Aeonic weapons: your step and what it needs.",
       "conflicts": []
     },
     {
@@ -69,7 +69,7 @@
       "repo": "Valdimar/LimbusLedger",
       "path": "",
       "enabled": true,
-      "description": "Tracks the four chests in Apollyon and Temenos and which one gave the bonus units, with a history and stats for every run.",
+      "description": "Tracks Apollyon and Temenos chests and bonus units, with history and stats for each run.",
       "conflicts": []
     },
     {
@@ -78,7 +78,7 @@
       "repo": "Valdimar/BirdBrain",
       "path": "",
       "enabled": true,
-      "description": "Chocobo digging and raising in one addon: auto-dig, finds, prices and zone stats, plus care plans, food, stats and racing, in game-style windows.",
+      "description": "Chocobo digging and raising: auto-dig, finds and prices, care plans, food, stats and racing.",
       "conflicts": []
     },
     {
@@ -87,7 +87,7 @@
       "repo": "Valdimar/Job-HUD",
       "path": "",
       "enabled": true,
-      "description": "A panel for the job you're on: ability cooldown grid, buffs, target debuffs, Treasure Hunter, skillchain and burst windows, and who has hate.",
+      "description": "A panel for your job: cooldowns, buffs, debuffs, Treasure Hunter, skillchains, bursts, hate.",
       "conflicts": []
     },
     {
@@ -96,7 +96,7 @@
       "repo": "Valdimar/GalliMeter",
       "path": "",
       "enabled": true,
-      "description": "Sortie run tracker: gallimaufry gained, the eight sectors, boss fights with damage shares, drops and kill splits, with optional Discord posts.",
+      "description": "Sortie tracker: gallimaufry, sectors, boss damage, drops and kill splits, with Discord posts.",
       "conflicts": []
     },
     {
@@ -105,7 +105,7 @@
       "repo": "Valdimar/TimersRedux",
       "path": "",
       "enabled": true,
-      "description": "Recast bars, the durations of the buffs you cast and custom timers, in game-style windows. A Lua version of Windower's Timers plugin: turn the plugin off when you use it.",
+      "description": "Recast bars, buff durations and custom timers. Replaces the Timers plugin: turn that off.",
       "conflicts": []
     },
     {
@@ -114,7 +114,7 @@
       "repo": "Valdimar/WardrobeSort",
       "path": "",
       "enabled": true,
-      "description": "Gives each of your jobs its own bag: works out each job's gear from your GearSwap files (or the game's job list) and moves every piece into that job's wardrobe, with a plan first.",
+      "description": "Gives each job its own wardrobe, finding its gear from your GearSwap files or job lists.",
       "conflicts": []
     }
   ]
