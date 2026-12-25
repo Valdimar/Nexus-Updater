@@ -4,8 +4,8 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.9.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
-0.7.1-0.9 haven't been run on Windows yet. Nothing changes until you've seen the plan and said OK, old versions are backed up first, and `-DryRun` changes nothing at all.
+**Status: version 0.9.1.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+0.9 ran on Windows (Valdimar's screenshot 2026-12-23). Nothing changes until you've seen the plan and said OK, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
 
@@ -22,7 +22,7 @@ the window is narrower than the text, scroll the list sideways, or hover over a 
 - **Install / Update** shows what it's about to do (install, update, stop managing), asks OK, then does it:
   backups first, your `data` folders never touched. What the script prints shows in the box below.
 - **Tick All** ticks everything that has a repo, **Untick All** unticks everything but Nexus (nothing changes
-  until you press Install / Update), and **Check Again** asks GitHub again.
+  until you press Install / Update), and **Check For Updates** asks GitHub again.
 - **Change...** picks your Windower4 folder. On the first run it asks by itself.
 - **Backups:** where the old version of an addon is zipped before it's updated. **Change...** picks any folder
   (a folder window, with Make New Folder); **use default** goes back to `Windower4\addon-backups`. Untick **Save
@@ -134,6 +134,7 @@ these plus Nexus, each installed or updated).
 
 ## Version history
 
+- **0.9.1** - The Check Again button is now called Check For Updates.
 - **0.9** - SkillchainsRedux (Valdimar/SkillChainsRedux) is in the list: the skillchain window, Ivaar's
   Skillchains redrawn with nui. Installs to `addons\SkillchainsRedux`.
 - **0.8.9** - GalliMeter's line no longer mentions Discord (GalliMeter dropped it).

@@ -28,8 +28,8 @@ using System.Windows.Forms.VisualStyles;
 [assembly: AssemblyDescription("Installs and updates Valdimar's Windower addons")]
 [assembly: AssemblyProduct("Nexus-Updater")]
 [assembly: AssemblyCopyright("Copyright (c) 2026, Valdimar @ Phoenix")]
-[assembly: AssemblyVersion("0.9.0.0")]
-[assembly: AssemblyFileVersion("0.9.0.0")]
+[assembly: AssemblyVersion("0.9.1.0")]
+[assembly: AssemblyFileVersion("0.9.1.0")]
 
 namespace NexusUpdater
 {
@@ -233,7 +233,7 @@ namespace NexusUpdater
             root.Controls.Add(list, 0, 3);
 
             // buttons
-            // Tick All | Untick All | Check Again | Install / Update
+            // Tick All | Untick All | Check For Updates | Install / Update
             var bar = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 8, RowCount = 1, Margin = new Padding(0, 6, 0, 6) };
             bar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
             for (int i = 0; i < 7; i++) bar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -247,7 +247,7 @@ namespace NexusUpdater
             noneBtn.Click += delegate { UntickAll(); };
             bar.Controls.Add(noneBtn, 3, 0);
             bar.Controls.Add(Separator(), 4, 0);
-            refreshBtn.Text = "Check Again"; refreshBtn.AutoSize = true;
+            refreshBtn.Text = "Check For Updates"; refreshBtn.AutoSize = true;
             refreshBtn.Click += delegate { Reload(true); };
             bar.Controls.Add(refreshBtn, 5, 0);
             applyBtn.Text = "Install / Update"; applyBtn.AutoSize = true; applyBtn.Font = new Font(Font, FontStyle.Bold);
