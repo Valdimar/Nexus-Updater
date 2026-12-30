@@ -125,6 +125,15 @@
       "enabled": true,
       "description": "Gives each job its own wardrobe, finding its gear from your GearSwap files or job lists.",
       "conflicts": []
+    },
+    {
+      "name": "BlackBox",
+      "folder": "BlackBox",
+      "repo": "Valdimar/BlackBox",
+      "path": "",
+      "enabled": true,
+      "description": "Crash recorder: logs what the game and addons do, then writes a report after a crash.",
+      "conflicts": []
     }
   ]
 }

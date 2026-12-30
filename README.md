@@ -4,7 +4,7 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.9.1.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
+**Status: version 0.9.2.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
 0.9 ran on Windows (Valdimar's screenshot 2026-12-23). Nothing changes until you've seen the plan and said OK, old versions are backed up first, and `-DryRun` changes nothing at all.
 
 ## Use
@@ -39,8 +39,8 @@ protected your PC": More info, Run anyway), since it isn't signed. Its source is
 
 **First run:** it asks for your **Windower4 folder** (the one that contains `addons`; picking the `addons` folder
 itself works too). It's remembered in `my-addons.json`, and every addon is installed **inside it**:
-`<Windower4>\addons\<addon folder>`. The list has thirteen addons (Nexus, Ailment, Attainment, GearLens, GearGrid,
-PREMAforge, LimbusLedger, BirdBrain, Job-HUD, GalliMeter, TimersRedux, SkillchainsRedux, WardrobeSort); tick the ones you want and
+`<Windower4>\addons\<addon folder>`. The list has fourteen addons (Nexus, Ailment, Attainment, GearLens, GearGrid,
+PREMAforge, LimbusLedger, BirdBrain, Job-HUD, GalliMeter, TimersRedux, SkillchainsRedux, WardrobeSort, BlackBox); tick the ones you want and
 press Install / Update. Your choice is saved in `my-addons.json` next to the script.
 
 After an install, in game: `//lua load <folder>` for new ones and `//nx reload all` for updated ones.
@@ -134,6 +134,8 @@ these plus Nexus, each installed or updated).
 
 ## Version history
 
+- **0.9.2** - BlackBox (Valdimar/BlackBox) is in the list: a crash recorder that logs what the game and addons do
+  and writes a report after a crash. Put `lua load BlackBox` above your other `lua load` lines in `scripts/init.txt`.
 - **0.9.1** - The Check Again button is now called Check For Updates.
 - **0.9** - SkillchainsRedux (Valdimar/SkillChainsRedux) is in the list: the skillchain window, Ivaar's
   Skillchains redrawn with nui. Installs to `addons\SkillchainsRedux`.
