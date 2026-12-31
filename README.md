@@ -4,9 +4,6 @@ Installs and updates Windower addons **from outside the game**: from your GitHub
 zips. The game never makes a network request. Plain PowerShell, no installer: open `Nexus-Updater.ps1` in a
 text editor and read it.
 
-**Status: version 0.9.2.** Valdimar has run 0.5, 0.6.2 and 0.7 (0.7's window crashed at start; fixed in 0.7.1);
-0.9 ran on Windows (Valdimar's screenshot 2026-12-23). Nothing changes until you've seen the plan and said OK, old versions are backed up first, and `-DryRun` changes nothing at all.
-
 ## Use
 
 Get it from https://github.com/Valdimar/Nexus-Updater (Code > Download ZIP), unzip it anywhere (the folder name
